@@ -6078,6 +6078,10 @@ table td { font-size: 14px !important; }
   .wh-erow { display:flex; gap:6px; align-items:center; margin-bottom:6px; flex-wrap:wrap; }
   .wh-erow .wh-in { flex:1 1 140px; width:auto; }
   /* picker sheet */
+  .wh-pscroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -4px; padding:0 4px 4px; }
+  .wh-plan.pick { margin:0; max-width:none !important; flex-shrink:0; }
+  .wh-pscroll > .wh-plan.pick { min-width:var(--pw); }
+  .wh-pick .wh-front { margin:0 0 4px; }
   .wh-pick { display:flex; flex-direction:column; gap:6px; }
   .wh-pg { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-muted); margin:8px 0 0; }
   .wh-pk { display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:2px; width:100%; min-height:48px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font-family:inherit; font-size:15px; cursor:pointer; }
@@ -7829,7 +7833,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.03 v2 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.03 v3 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -17674,7 +17678,7 @@ async function ivRestore(id) {
     ivToast('✓ ' + ivE((ivItem(id) || {}).name || id) + ' is back · <span class="ok">saved to Sheet</span>');
   });
 }
-IV_VIEWS.whpick = () => ({ sheet: true, w: 520, label: 'Stored at', html: whPickHTML() });
+IV_VIEWS.whpick = () => ({ sheet: true, w: 980, label: 'Stored at', html: whPickHTML() });
 IV_VIEWS.remove = () => ({ sheet: true, w: 520, label: 'Remove', html: ivRemoveHTML() });
 IV_VIEWS.removed = () => ({ w: 620, label: 'Removed pieces', html: ivRemovedHTML() });
 
@@ -27246,26 +27250,31 @@ function whDrawStat(ix) {
     (left - ix.loose.length > 0 ? esc(' · ' + (left - ix.loose.length) + ' with no Stored at') : '');
 }
 
+// The plan's boxes, shared by the Storage Map tab and the Stored at picker.
+// o: { port, cw (px width it will draw at), tap (fn name), active, hit, counts }
+function whPlanHTML(o) {
+  const port = o.port, cw = o.cw, ch = cw * (port ? WH_W / WH_H : WH_H / WH_W), fs = port ? 10 : 12;
+  const order = s => s.kind === 'loft' ? 2 : 1;   // lofts are outlines drawn over the floor
+  // How many lines of a name fit in a box, so a short box shows its first line, not a middle one.
+  const fit = b => b.ar < 0.45 ? '' : ' style="-webkit-line-clamp:' + Math.max(1, Math.min(5, Math.floor((b.h * ch - 4) / (fs * 1.15)))) + '"';
+  const on = s => ' onclick="' + o.tap + '(' + ivJ(s.id) + ')"';
+  return whSpots().slice().sort((a, b) => order(a) - order(b)).map(s => {
+    const b = whBox(s.r, port), n = o.counts ? (o.counts[s.id] || { all: [] }).all.length : 0;
+    let cls = (b.ar < 0.45 ? ' vert' : '') + (o.hit && o.hit[s.id] ? ' match' : '') + (o.active === s.id ? ' act' : '');
+    if (s.kind === 'fixed') return '<div class="wh-s fixed' + (s.id === 'stairs' ? ' stairs' : ' door') + (b.ar < 0.45 ? ' vert' : '') + '" style="' + whPos(b) + '" title="' + esc(s.name) + '">' + (s.id === 'stairs' ? '<span>' + esc(s.name) + '</span>' : '') + '</div>';
+    if (s.kind === 'loft') return '<div class="wh-loft' + cls + '" style="' + whPos(b) + '"><button type="button" class="wh-tab"' + on(s) + '>' + esc(s.name) + ' ↑' + (n ? ' <i>' + n + '</i>' : '') + '</button></div>';
+    if (s.under) cls += ' under';
+    return '<button type="button" class="wh-s ' + s.kind + cls + '" style="' + whPos(b) + '"' + on(s) + '><span' + fit(b) + '>' + esc(s.name) + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</button>';
+  }).join('');
+}
 function whDrawPlan() {
   const box = document.getElementById('wh-plan');
   if (!box) return;
-  const port = whPortrait(), ix = whIndex(), hit = whMatchIds();
+  const port = whPortrait(), ix = whIndex();
   whDrawStat(ix);
   box.className = 'wh-plan' + (port ? ' port' : '') + (_whEdit ? ' edit' : '');
   box.style.aspectRatio = port ? (WH_H + ' / ' + WH_W) : (WH_W + ' / ' + WH_H);
-  const spots = whSpots();
-  const order = s => s.kind === 'loft' ? 2 : 1;   // lofts are outlines drawn over the floor
-  // How many lines of a name fit in a box, so a short box shows its first line, not a middle one.
-  const cw = box.clientWidth || (port ? 380 : 1000), ch = cw * (port ? WH_W / WH_H : WH_H / WH_W), fs = port ? 10 : 12;
-  const fit = b => b.ar < 0.45 ? '' : ' style="-webkit-line-clamp:' + Math.max(1, Math.min(5, Math.floor((b.h * ch - 4) / (fs * 1.15)))) + '"';
-  box.innerHTML = spots.slice().sort((a, b) => order(a) - order(b)).map(s => {
-    const b = whBox(s.r, port), n = (ix.by[s.id] || { all: [] }).all.length;
-    let cls = (b.ar < 0.45 ? ' vert' : '') + (hit[s.id] ? ' match' : '') + (_whActive === s.id ? ' act' : '');
-    if (s.kind === 'fixed') return '<div class="wh-s fixed' + (s.id === 'stairs' ? ' stairs' : ' door') + (b.ar < 0.45 ? ' vert' : '') + '" style="' + whPos(b) + '" title="' + esc(s.name) + '">' + (s.id === 'stairs' ? '<span>' + esc(s.name) + '</span>' : '') + '</div>';
-    if (s.kind === 'loft') return '<div class="wh-loft' + cls + '" style="' + whPos(b) + '"><button class="wh-tab" onclick="whTap(' + ivJ(s.id) + ')">' + esc(s.name) + ' ↑' + (n ? ' <i>' + n + '</i>' : '') + '</button></div>';
-    if (s.under) cls += ' under';
-    return '<button class="wh-s ' + s.kind + cls + '" style="' + whPos(b) + '" onclick="whTap(' + ivJ(s.id) + ')"><span' + fit(b) + '>' + esc(s.name) + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</button>';
-  }).join('');
+  box.innerHTML = whPlanHTML({ port, cw: box.clientWidth || (port ? 380 : 1000), tap: 'whTap', active: _whActive, hit: whMatchIds(), counts: ix.by });
   const fr = document.getElementById('wh-front');
   if (fr) fr.textContent = port ? '← Front wall (left side): bay doors and the human door. ↑ marks a loft (upstairs).' : '↓ Front wall: bay doors and the human door. ↑ marks a loft (upstairs).';
 }
@@ -27387,9 +27396,19 @@ function whPickHTML() {
   }
   const grp = (title, list) => list.length ? '<div class="wh-pg">' + title + '</div>' + list.map(x => '<button class="wh-pk' + (cur && cur.spot === x ? ' on' : '') + '" onclick="' + (x.secs && x.secs.length ? 'iv.whp=' + ivJ(x.id) + ';ivRenderOv()' : 'whPicked(' + ivJ(x.id) + ',\'\')') + '"><b>' + ivE(x.name) + (x.secs && x.secs.length ? ' ›' : '') + '</b>' + (x.note || (x.secs && x.secs.length) ? '<small>' + ivE([x.note, x.secs && x.secs.length ? x.secs.length + ' sections' : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</button>').join('') : '';
   const st = whStore();
-  return ivHead('Stored at', cur ? ivE('Now: ' + whText(cur.spot, cur.sec)) : 'Pick a spot in the warehouse', { sheet: true }) + '<div class="iv-obody"><div class="iv-pad wh-pick">' +
+  // The plan is drawn wide (landscape) at a fixed size; on a phone it scrolls sideways.
+  const pw = Math.max(860, Math.min(920, (window.innerWidth || 900) - 72));
+  const plan = '<div class="wh-pscroll"><div class="wh-plan pick" style="--pw:' + pw + 'px;width:' + pw + 'px;aspect-ratio:' + WH_W + ' / ' + WH_H + '">' +
+    whPlanHTML({ port: false, cw: pw, tap: 'whPickTap', active: cur ? cur.spot.id : '' }) + '</div></div>' +
+    '<div class="wh-front">↓ Front wall with the bay doors · ↑ a loft (upstairs)' + ((window.innerWidth || 900) < 940 ? ' · swipe sideways to see it all' : '') + '</div>';
+  return ivHead('Stored at', cur ? ivE('Now: ' + whText(cur.spot, cur.sec)) : 'Tap a spot on the map, or pick from the list', { sheet: true }) + '<div class="iv-obody"><div class="iv-pad wh-pick">' + plan +
     grp('Shelves', st.filter(x => x.kind === 'shelf')) + grp('Lofts (upstairs)', st.filter(x => x.kind === 'loft')) + grp('Floor', st.filter(x => x.kind === 'floor')) +
     '<div class="iv-hint" style="margin-top:10px">Spot names can be changed on the Storage Map tab › Edit names.</div></div></div>';
+}
+function whPickTap(id) {
+  const s = whSpot(id); if (!s) return;
+  if (s.secs && s.secs.length) { iv.whp = id; ivRenderOv(); const b = document.querySelector('#iv-ov .iv-obody'); if (b) b.scrollTop = 0; }
+  else whPicked(id, '');
 }
 function whPicked(id, xid) {
   const s = whSpot(id); if (!s || !iv.form) return;
