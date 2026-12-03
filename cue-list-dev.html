@@ -997,6 +997,47 @@
   [data-theme="dark"] { --bar-bg: #d6d6e4; --bar-ink: #161625; --bar-meta: rgba(22,22,37,0.65) }
   [data-theme="red"]  { --bar-bg: #3a0a0a; --bar-ink: #ff9a90; --bar-meta: #c25555 }
 
+  /* Covers: a cover's name stands out wherever it replaces someone. */
+  :root { --cov-bg: #fff1c2; --cov-ink: #6b4a00; --cov-edge: #e6b422; --cov-none: #b3261e }
+  [data-theme="dark"] { --cov-bg: #4a3a0c; --cov-ink: #ffe08a; --cov-edge: #c99a1e; --cov-none: #ff8a80 }
+  [data-theme="red"]  { --cov-bg: #3a1408; --cov-ink: #ffb070; --cov-edge: #a0501e; --cov-none: #ff6b5e }
+  .cov-tag { display: inline-block; background: var(--cov-bg); color: var(--cov-ink); border-radius: 6px; padding: 1px 7px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--cov-edge); }
+  .cov-tag small { font-weight: 500; font-size: 0.82em; opacity: 0.9; }
+  .cov-tag.none { color: var(--cov-none); }
+  .cov-bar { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 1100px; margin: 0 auto 10px; padding: 10px 14px; box-sizing: border-box;
+    border: 1px solid var(--cov-edge); border-radius: 10px; background: var(--cov-bg); color: var(--cov-ink); font: 15px 'DM Sans', system-ui, sans-serif; text-align: left; cursor: pointer; }
+  .cov-bar[hidden] { display: none; }
+  .cov-bar span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .cov-bar i { font-style: normal; font-size: 18px; }
+  .cov-bar span.cov-dot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--cov-edge); }
+  .cov-modal { max-width: 560px; }
+  .cov-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .cov-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .cov-item.past { opacity: 0.55; }
+  .cov-main { flex: 1; min-width: 0; font-size: 14px; }
+  .cov-main span { display: block; color: var(--text-muted); font-size: 12.5px; margin-top: 2px; }
+  .cov-st { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); white-space: nowrap; }
+  .cov-st.on { color: var(--cov-ink); background: var(--cov-bg); border-radius: 999px; padding: 2px 8px; }
+  .cov-empty { color: var(--text-muted); font-size: 13.5px; margin: 4px 0 16px; }
+  .cov-form { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .cov-form label { margin: 8px 0 2px; }
+  .cov-form select, .cov-form input { font: inherit; font-size: 15px; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); min-width: 0; box-sizing: border-box; width: 100%; }
+  .cov-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cov-hint { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .cov-moves { display: flex; flex-direction: column; gap: 6px; max-height: 42vh; overflow-y: auto; }
+  .cov-mv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 42%); gap: 8px; align-items: center; font-size: 13.5px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .cov-mv small { display: block; color: var(--text-muted); font-size: 12px; }
+  .cov-mv select { padding: 7px 8px; font-size: 14px; }
+  .cov-err { color: var(--red); font-size: 13px; min-height: 1em; margin: 4px 0 8px; }
+  .cov-del { color: var(--red); margin-right: auto; }
+  .exp-cov { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--cov-edge); border-radius: var(--radius-sm); background: var(--cov-bg); color: var(--cov-ink); }
+  .exp-cov[hidden] { display: none; }
+  .exp-cov label { color: var(--cov-ink); }
+  .exp-cov .note { color: var(--cov-ink); margin: 6px 0 0; opacity: .85; }
+  .exp-cov-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+  .exp-cov-row input { font: inherit; padding: 6px 8px; border: 1px solid var(--cov-edge); border-radius: 6px; background: var(--surface); color: var(--text); }
+  body.cl-readonly .cov-edit-only { display: none !important; }
+
   table.cs.pl td { border-bottom: none; }
   table.cs.pl tr.pl-top td { border-top: 3px solid var(--ink); }
   table.cs.pl tr.band td { background: transparent; }
@@ -1197,6 +1238,7 @@
         <div class="more-menu" id="more-menu" role="menu" onclick="moreClick(event)">
           <button class="top-btn ic ic-export" id="export-btn" onclick="openExport()" data-close="1" role="menuitem">Export…</button>
           <button class="top-btn ic ic-paste" id="paste-btn" onclick="psOpen()" data-close="1" role="menuitem">Paste set changes…</button>
+          <button class="top-btn ic ic-user" id="covers-btn" onclick="covOpen()" data-close="1" role="menuitem">Covers…</button>
           <div class="mm-sep"></div>
           <div class="mm-head">Display</div>
           <button class="top-btn ic ic-layout" id="layout-btn" onclick="cycleLayout()" role="menuitem">Layout: Sheet</button>
@@ -1227,13 +1269,18 @@
   </header>
 
   <div id="pr-guard" class="pr-guard" hidden></div>
-  <div class="sheet-wrap"><button type="button" class="bh-row ic ic-home" id="bh-row" onclick="bhRowTap()"></button><div class="sheet" id="sheet-body"></div></div>
+  <div class="sheet-wrap"><button type="button" class="cov-bar" id="cov-bar" onclick="covOpen()" hidden></button><button type="button" class="bh-row ic ic-home" id="bh-row" onclick="bhRowTap()"></button><div class="sheet" id="sheet-body"></div></div>
 </div>
 
 <!-- ── EXPORT ─────────────────────────────────────────────────────────────── -->
 <div class="overlay" id="export-sheet" onclick="if(event.target===this) closeExport()">
   <div class="modal">
     <h3>Export</h3>
+    <div class="exp-cov" id="exp-cov" hidden>
+      <label for="exp-cov-date">Set change plot for</label>
+      <div class="exp-cov-row"><input type="date" id="exp-cov-date" onchange="expCovPaint()"><span id="exp-cov-note"></span></div>
+      <p class="note">The plot PDF and Excel put that day’s covers in Who and on the covers’ own pages.</p>
+    </div>
     <div class="export-opts">
       <button class="export-opt" onclick="runExport('cues')"><b>Cue sheet</b><span>PDF of every cue, with line photos</span></button>
       <button class="export-opt" onclick="runExport('plot')"><b>Set change plot</b><span>PDF for the deck: what’s changed since the last one sent, Presets, every change, then a page for each person</span></button>
@@ -1281,6 +1328,11 @@
 </div>
 
 <!-- ── MARK AS SENT ───────────────────────────────────────────────────────── -->
+<!-- ── COVERS ─────────────────────────────────────────────────────────────── -->
+<div class="overlay" id="cov-sheet" onclick="if(event.target===this) covClose()">
+  <div class="modal cov-modal" id="cov-body"></div>
+</div>
+
 <div class="overlay" id="sent-ask" onclick="if(event.target===this) sentAskClose()">
   <div class="modal">
     <h3>Mark this as sent?</h3>
@@ -2004,13 +2056,261 @@ function whoNames(s){
   });
   return out;
 }
-// Everyone named on any move, each person once, for the who filter.
+// Everyone named on any move, each person once, for the who filter (plus
+// anyone covering today, so their moves can be picked out too).
 function allWho(){
+  const out = allWhoReal(), seen = new Set(out.map(n => n.toLowerCase()));
+  if (covers.length) covActive(covYmd()).forEach(c => [c.cover, ...Object.values(c.moves || {})].forEach(n => { n = String(n || '').trim(); if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); out.push(n); } }));
+  return out.sort((a,b) => a.localeCompare(b));
+}
+function allWhoReal(){
   const seen = new Map();
   cues.forEach(c => (c.moves || []).forEach(m => {
     whoNames(m.who).forEach(v => { const k = v.toLowerCase(); if (!seen.has(k)) seen.set(k, v); });
   }));
   return [...seen.values()].sort((a,b) => a.localeCompare(b));
+}
+
+// ── COVERS ───────────────────────────────────────────────────────────────────
+// When someone is out for a run of performances, their set change moves go to
+// a cover for those dates only. Nobody's real Who changes: covers are kept on
+// their own (KV 'covers_<scriptId>': { list: [{ id, out, from, to, cover,
+// moves: { <move id>: name, or '' for nobody }, by, at }] }) and laid over the
+// Who column, the Who filter and the exports while a date is in range.
+// Saves read the Sheet's copy first and change only that one cover, so two
+// people adding covers at once both keep theirs.
+let covers = [], covAt = 0, covBusy = false, covSid = '', covSaving = false, covEdit = null;
+const covKey = () => 'covers_' + scriptId;
+function covYmd(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function covNice(ymd){ try { const a = String(ymd).split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); } catch (e) { return ymd; } }
+function covRange(c){ return !c.to || c.to === c.from ? covNice(c.from) : covNice(c.from) + ' – ' + covNice(c.to); }
+function covNorm(v){ return (v && Array.isArray(v.list)) ? v.list.filter(c => c && c.id && c.out && c.from) : []; }
+function covEnsure(){
+  if (covSid === scriptId) { covLoad(false); return; }
+  covSid = scriptId; covAt = 0;
+  try { covers = covNorm({ list: JSON.parse(localStorage.getItem('mmt_covers_' + scriptId) || '[]') }); } catch (e) { covers = []; }
+  covLoad(true);
+}
+function covLoad(force){
+  if (!scriptId || covBusy || (!force && Date.now() - covAt < 60000)) return;
+  covBusy = true; const sid = scriptId;
+  jsonp(SCRIPT_URL + '?action=getKV&key=' + encodeURIComponent('covers_' + sid) + '&_=' + Date.now(), d => {
+    covBusy = false; covAt = Date.now();
+    if (sid !== scriptId || !d || d.success === false || covSaving) return;
+    const was = JSON.stringify(covers);
+    covers = covNorm(d.value);
+    try { localStorage.setItem('mmt_covers_' + sid, JSON.stringify(covers)); } catch (e) {}
+    if (JSON.stringify(covers) !== was) { render(); covPaint(); }
+  }, () => { covBusy = false; covAt = Date.now(); });
+}
+const covSame = (a, b) => { a = String(a || '').trim(); b = String(b || '').trim(); return !!a && (a.toLowerCase() === b.toLowerCase() || whoIs(a, b) || whoIs(b, a)); };
+function covActive(date){ return covers.filter(c => date >= c.from && date <= (c.to || c.from)); }
+function covFor(name, date){ return covActive(date).find(c => covSame(name, c.out)) || null; }
+// Who is actually on this move on that date: [{ n, f (the person covered), none }]
+function movePeople(m, date){
+  return whoNames(m.who).map(n => {
+    const c = covFor(n, date); if (!c) return { n };
+    const r = (c.moves && m.id && Object.prototype.hasOwnProperty.call(c.moves, m.id)) ? c.moves[m.id] : c.cover;
+    return { n: String(r || '').trim(), f: n, none: !String(r || '').trim() };
+  });
+}
+function effWho(m, date){
+  if (!covers.length) return String(m.who || '');
+  return movePeople(m, date).filter(p => p.n).map(p => p.n).join(', ');
+}
+function whoCellHTML(m){
+  if (!covers.length) return esc(whoDisplay(m.who));
+  const ps = movePeople(m, covYmd());
+  if (!ps.some(p => p.f)) return esc(whoDisplay(m.who));
+  return ps.map(p => !p.f ? esc(whoDisplay(p.n))
+    : p.none ? `<span class="cov-tag none">No cover <small>${esc(whoDisplay(p.f))} out</small></span>`
+    : `<span class="cov-tag">${esc(whoDisplay(p.n))} <small>for ${esc(whoDisplay(p.f))}</small></span>`).join(', ');
+}
+function covSummary(date){
+  return covActive(date).map(c => {
+    const alt = new Set(Object.values(c.moves || {}).filter(v => String(v || '').trim()));
+    if (c.cover) alt.add(c.cover);
+    const by = [...alt].map(whoDisplay).join(' & ') || 'no one';
+    return by + ' for ' + whoDisplay(c.out);
+  }).join(' · ');
+}
+// The strip above the sheet on a day with covers.
+function covPaint(){
+  const bar = document.getElementById('cov-bar'); if (!bar) return;
+  const s = view === 'cues' && covSummary(covYmd());
+  bar.hidden = !s;
+  if (s) bar.innerHTML = `<span class="cov-dot" aria-hidden="true"></span><b>Covers today</b><span>${esc(s)}</span><i aria-hidden="true">›</i>`;
+  if (document.getElementById('cov-sheet').classList.contains('open')) covRenderModal();
+}
+
+// ── the Covers sheet ──
+function covOpen(){
+  if (!scriptId || !cues.length) { toast('Pick a script with cues first'); return; }
+  covEdit = null; covRenderModal();
+  document.getElementById('cov-sheet').classList.add('open');
+  covLoad(true);
+}
+function covClose(){ document.getElementById('cov-sheet').classList.remove('open'); covEdit = null; }
+function covPeopleNames(){
+  const seen = new Map(), add = n => { n = String(n || '').trim(); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
+  try { peopleList(clShowSlug()).forEach(p => add(p.name)); } catch (e) {}
+  allWhoReal().forEach(add);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+// Every set change move the person is on, in running order.
+function covMovesOf(name){
+  const out = [];
+  cuesInScriptOrder().forEach(c => {
+    if (c.type !== SHIFT_TYPE_ID) return;
+    (c.moves || []).forEach(m => { if (m.id && whoNames(m.who).some(n => covSame(n, name))) out.push({ c, m }); });
+  });
+  return out;
+}
+function covRenderModal(){
+  const body = document.getElementById('cov-body'); if (!body) return;
+  const ro = cueReadOnly(), today = covYmd();
+  if (!covEdit) {
+    const list = covers.slice().sort((a, b) => a.from.localeCompare(b.from));
+    const past = c => (c.to || c.from) < today;
+    body.innerHTML = `<h3>Covers</h3>
+      <p class="note">When someone is out, give their set change moves to a cover for those dates. Their own assignments come back on their own after the last date.</p>
+      ${list.length ? `<div class="cov-list">${list.map(c => {
+        const n = covMovesOf(c.out).length, split = Object.values(c.moves || {}).some(v => v !== c.cover);
+        const st = past(c) ? 'Done' : (today >= c.from ? 'Today' : 'Coming up');
+        return `<div class="cov-item${past(c) ? ' past' : ''}">
+          <div class="cov-main"><b>${esc(whoDisplay(c.out))}</b> out · ${esc(covRange(c))}
+            <span>Covered by ${esc(whoDisplay(c.cover) || 'no one')}${split ? ' (split)' : ''} · ${n} move${n === 1 ? '' : 's'}</span></div>
+          <span class="cov-st ${st === 'Today' ? 'on' : ''}">${st}</span>
+          ${ro ? '' : `<button class="top-btn" onclick="covStartEdit('${esc(c.id)}')">Edit</button>`}
+        </div>`; }).join('')}</div>` : `<p class="cov-empty">No covers yet.</p>`}
+      <div class="modal-btns" style="gap:8px">
+        <button class="top-btn" onclick="covClose()">Close</button>
+        ${ro ? '' : `<button class="top-btn primary" onclick="covStartEdit('')">+ Add a cover</button>`}
+      </div>`;
+    return;
+  }
+  const e = covEdit, names = covPeopleNames();
+  const moves = e.out ? covMovesOf(e.out) : [];
+  const opts = (sel, extra) => extra + names.filter(n => !covSame(n, e.out)).map(n => `<option value="${esc(n)}"${sel === n ? ' selected' : ''}>${esc(whoDisplay(n))}</option>`).join('');
+  body.innerHTML = `<h3>${e.id ? 'Edit cover' : 'Add a cover'}</h3>
+    <div class="cov-form">
+      <label for="cov-out">Who’s out</label>
+      <select id="cov-out" onchange="covSet('out', this.value)"><option value="">Pick a person…</option>${allWhoReal().map(n => `<option value="${esc(n)}"${covSame(n, e.out) ? ' selected' : ''}>${esc(whoDisplay(n))}</option>`).join('')}</select>
+      <div class="cov-dates">
+        <div><label for="cov-from">From</label><input type="date" id="cov-from" value="${esc(e.from)}" onchange="covSet('from', this.value)"></div>
+        <div><label for="cov-to">Through</label><input type="date" id="cov-to" value="${esc(e.to)}" onchange="covSet('to', this.value)"></div>
+      </div>
+      <label for="cov-cover">Covered by</label>
+      <input id="cov-cover" list="cov-names" value="${esc(e.cover)}" placeholder="Name" autocomplete="off" oninput="covSet('cover', this.value, true)">
+      <datalist id="cov-names">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      ${e.out ? (moves.length ? `<label>Their moves <span class="cov-hint">· change any to split them up</span></label>
+        <div class="cov-moves">${moves.map(({ c, m }) => {
+          const has = Object.prototype.hasOwnProperty.call(e.moves, m.id), v = has ? e.moves[m.id] : null;
+          return `<div class="cov-mv"><div><b>#${esc(changeShortNum(c.number))}</b> ${esc(m.piece || 'Move')}${m.action ? ' · ' + esc(m.action) : ''}<small>${c.page ? 'pg. ' + esc(c.page) : ''}</small></div>
+            <select aria-label="Who covers this move" onchange="covMove('${esc(m.id)}', this.value)">
+              <option value="__same"${!has ? ' selected' : ''}>${esc(e.cover ? 'Same: ' + whoDisplay(e.cover) : 'Same as above')}</option>
+              ${opts(has ? v : '', '')}
+              <option value="__none"${has && v === '' ? ' selected' : ''}>Nobody</option>
+            </select></div>`; }).join('')}</div>` : `<p class="cov-empty">${esc(whoDisplay(e.out))} isn’t on any set change moves.</p>`) : ''}
+    </div>
+    <p class="cov-err" id="cov-err"></p>
+    <div class="modal-btns" style="gap:8px">
+      ${e.id ? `<button class="top-btn cov-del" onclick="covDelete()">${e.confirmDel ? 'Tap again to remove' : 'Remove'}</button>` : ''}
+      <button class="top-btn" onclick="covEdit=null; covRenderModal()">Cancel</button>
+      <button class="top-btn primary" id="cov-save" onclick="covSaveEdit()">Save</button>
+    </div>`;
+}
+function covStartEdit(id){
+  if (cueReadOnly()) return;
+  const c = id ? covers.find(x => x.id === id) : null;
+  covEdit = c ? JSON.parse(JSON.stringify(c)) : { id: '', out: '', from: covYmd(), to: covYmd(), cover: '', moves: {} };
+  covEdit.moves = covEdit.moves || {}; covEdit.to = covEdit.to || covEdit.from;
+  covRenderModal();
+}
+function covSet(k, v, typing){
+  if (!covEdit) return;
+  covEdit[k] = String(v || '').trim();
+  if (k === 'out') covEdit.moves = {};
+  if (k === 'from' && (!covEdit.to || covEdit.to < covEdit.from)) covEdit.to = covEdit.from;
+  if (typing) { const s = document.querySelectorAll('.cov-mv select option[value="__same"]'); s.forEach(o => { o.textContent = covEdit.cover ? 'Same: ' + whoDisplay(covEdit.cover) : 'Same as above'; }); return; }
+  covRenderModal();
+}
+function covMove(id, v){
+  if (!covEdit) return;
+  if (v === '__same') delete covEdit.moves[id];
+  else covEdit.moves[id] = v === '__none' ? '' : v;
+}
+function covErr(t){ const el = document.getElementById('cov-err'); if (el) el.textContent = t || ''; }
+async function covSaveEdit(){
+  const e = covEdit; if (!e) return;
+  if (!e.out) return covErr('Pick who’s out.');
+  if (!e.from) return covErr('Pick the first date.');
+  if (e.to && e.to < e.from) return covErr('The last date is before the first.');
+  if (!e.cover && covMovesOf(e.out).some(({ m }) => !Object.prototype.hasOwnProperty.call(e.moves, m.id))) return covErr('Type who’s covering, or set each move.');
+  if (covSame(e.cover, e.out)) return covErr('The cover can’t be the person who’s out.');
+  const clash = covers.find(c => c.id !== e.id && covSame(c.out, e.out) && !((c.to || c.from) < e.from || c.from > (e.to || e.from)));
+  if (clash) return covErr(whoDisplay(e.out) + ' already has a cover on ' + covRange(clash) + '. Edit that one instead.');
+  const rec = { id: e.id || ('cv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), out: e.out, from: e.from, to: e.to || e.from,
+    cover: e.cover, moves: e.moves, by: (typeof clName !== 'undefined' && clName) || '', at: new Date().toISOString() };
+  const ok = await covWrite(list => list.filter(c => c.id !== rec.id).concat([rec]));
+  if (ok) { covEdit = null; toast('Cover saved'); covRenderModal(); }
+}
+async function covDelete(){
+  const e = covEdit; if (!e || !e.id) return;
+  if (!e.confirmDel) { e.confirmDel = true; covRenderModal(); return; }
+  const ok = await covWrite(list => list.filter(c => c.id !== e.id));
+  if (ok) { covEdit = null; toast('Cover removed'); covRenderModal(); }
+}
+// Read the Sheet's copy, change only this cover, write it back.
+function covWrite(change){
+  const btn = document.getElementById('cov-save'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  covSaving = true;
+  const done = ok => { covSaving = false; if (btn) { btn.disabled = false; btn.textContent = 'Save'; } if (!ok) covErr('Couldn’t save. Check the signal and try again.'); return ok; };
+  return new Promise(res => {
+    jsonp(SCRIPT_URL + '?action=getKV&key=' + encodeURIComponent(covKey()) + '&_=' + Date.now(), d => {
+      if (!d || d.success === false) return res(done(false));
+      const old = covYmd(new Date(Date.now() - 60 * 864e5));   // drop covers over two months past
+      const list = change(covNorm(d.value)).filter(c => (c.to || c.from) >= old);
+      fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'saveKV', key: covKey(), value: { list, at: new Date().toISOString() } }) })
+        .then(r => r.text()).then(t => { let x = null; try { x = JSON.parse(t); } catch (y) {} if (x && x.success === false) throw new Error('not saved'); })
+        .then(() => {
+          covers = list; covAt = Date.now();
+          try { localStorage.setItem('mmt_covers_' + scriptId, JSON.stringify(covers)); } catch (e) {}
+          render(); res(done(true));
+        }, () => res(done(false)));
+    }, () => res(done(false)));
+  });
+}
+
+// ── covers in the exports ──
+// Set while a set change export runs for a chosen performance date; the
+// exports read cues through xOrder(), which lays that date's covers over Who
+// on copies of the moves (the real cues are never touched).
+let XCOV = null;
+function xOrder(){
+  const list = cuesInScriptOrder();
+  if (!XCOV || !covActive(XCOV).length) return list;
+  return list.map(c => (c.type !== SHIFT_TYPE_ID || !c.moves) ? c : Object.assign({}, c, { moves: c.moves.map(m => {
+    const ps = movePeople(m, XCOV);
+    if (!ps.some(p => p.f)) return m;
+    return Object.assign({}, m, {
+      who: ps.filter(p => p.n).map(p => p.n).join(', '),
+      whoShow: ps.map(p => !p.f ? p.n : p.none ? 'NO COVER (' + p.f + ' out)' : p.n + ' (for ' + p.f + ')').join(', '),
+      covFor: ps.filter(p => p.f && p.n).map(p => ({ n: p.n, f: p.f }))
+    });
+  }) }));
+}
+function xCovNote(){ return XCOV && covActive(XCOV).length ? ' · Covers for ' + covNice(XCOV) + ': ' + covSummary(XCOV) : ''; }
+// "for Kyle" goes in WITH on the cover's own pages and tabs.
+function xWith(m, k, names){ return (m.covFor || []).filter(x => x.n.toLowerCase() === k).map(x => 'for ' + x.f).concat(names.filter(o => o.toLowerCase() !== k)); }
+function expCovPaint(){
+  const box = document.getElementById('exp-cov'); if (!box) return;
+  box.hidden = !covers.length;
+  if (!covers.length) return;
+  const d = document.getElementById('exp-cov-date');
+  if (!d.value) d.value = covYmd();
+  const s = covSummary(d.value);
+  document.getElementById('exp-cov-note').textContent = s ? 'Covers that day: ' + s : 'No covers that day.';
 }
 
 // ── Before House watchdog ───────────────────────────────────────────────────
@@ -2118,7 +2418,7 @@ function haystack(c){
   (c.moves || []).forEach(m => parts.push(m.piece, m.action, m.wing, m.wingTo, m.who, spkMoveText(m, scriptId), m.notes));
   return parts.filter(Boolean).join(' ').toLowerCase();
 }
-const onMove = (m, who) => whoNames(m.who).some(v => v.toLowerCase() === who);
+const onMove = (m, who) => whoNames(covers.length ? effWho(m, covYmd()) : m.who).some(v => v.toLowerCase() === who);
 
 function matches(c){
   if (activeType && c.type !== activeType) return false;
@@ -2167,10 +2467,12 @@ function setView(v){
 
 // ── Render ──────────────────────────────────────────────────────────────────
 function render(){
+  try { covEnsure(); } catch (e) {}
   renderTypeStrip();
   const isCues = view === 'cues';
   renderFilters(isCues);
   document.getElementById('page-jump').style.display  = isCues ? 'block' : 'none';
+  try { covPaint(); } catch (e) {}
   if (!isCues) return renderPresetSheet();
 
   const el = document.getElementById('sheet-body');
@@ -3319,7 +3621,7 @@ function plRow(c, band, mode){
         thumb: first ? thumb : '', num: (first ? chip + jumpBtn + mapBtn : chip) + `<button type="button" class="row-more" aria-label="More for this move" onclick="openRowMenu(event, '${esc(c.id)}', ${i})">⋯</button>`, cue: first ? cueCell : cueRest, pg,
         piece: blank ? '<span class="mv-empty">Tap to add a move</span>'
           : `<span class="pl-piece">${esc(m.piece || '')}</span>${first && c.action ? `<span class="pl-cueact">${esc(c.action)}</span>` : ''}`,
-        action: esc(m.action || ''), wing: esc(wingText(m)), who: esc(whoDisplay(m.who)), spike: plSpikeHTML(m),
+        action: esc(m.action || ''), wing: esc(wingText(m)), who: whoCellHTML(m), spike: plSpikeHTML(m),
         notes: (first && notes ? `<span class="pl-cuenote">${esc(notes)}</span>` : '') + esc(m.notes || '')
       }) + '</tr>' + (last
         ? tr('pl-addrow') + `<td colspan="${cols}"><button class="mv-plus" onclick="event.stopPropagation(); sheetAddMove('${esc(c.id)}')">+ Add move</button></td></tr>`
@@ -3334,7 +3636,7 @@ function plRow(c, band, mode){
     return tr(cls.filter(Boolean).join(' '), tap + ` data-mv="${esc(m.id || '')}"`) + cells({
       thumb: first ? thumb : '', num: first ? chip + jumpBtn + mapBtn : chip, cue: first ? cueCell : cueRest, pg,
       piece: `<span class="pl-piece">${esc(m.piece || '')}</span>${first && c.action ? `<span class="pl-cueact">${esc(c.action)}</span>` : ''}`,
-      action: esc(m.action || ''), wing: esc(wingText(m)), who: esc(whoDisplay(m.who)), spike: plSpikeHTML(m),
+      action: esc(m.action || ''), wing: esc(wingText(m)), who: whoCellHTML(m), spike: plSpikeHTML(m),
       notes: (first && notes ? `<span class="pl-cuenote">${esc(notes)}</span>` : '') + esc(m.notes || '')
     }) + '</tr>';
   }).join('');
@@ -3368,17 +3670,20 @@ function toast(msg){
 }
 function openExport(){
   if (!scriptId || !cues.length){ toast('Pick a script with cues first'); return; }
+  try { const d = document.getElementById('exp-cov-date'); if (d) d.value = covYmd(); expCovPaint(); } catch (e) {}
   document.getElementById('export-sheet').classList.add('open');
 }
 function closeExport(){ document.getElementById('export-sheet').classList.remove('open'); }
 async function runExport(kind){
   closeExport();
+  try { const d = document.getElementById('exp-cov-date'); XCOV = (kind === 'plot' || kind === 'xlsx') && covers.length && d && d.value ? d.value : null; } catch (e) { XCOV = null; }
   try {
     if (kind === 'cues') await exportCueSheet();
     else if (kind === 'plot') await exportPlotWithLog();
     else if (kind === 'xlsx') await exportSetChangeXLSX();
     else if (kind === 'spikes') await exportSpikeKey();
   } catch(e) { console.error(e); toast('Export failed — try again'); }
+  finally { XCOV = null; }
 }
 
 // ══ HISTORY ══════════════════════════════════════════════════════════════════
@@ -3775,7 +4080,7 @@ async function exportPlotWithLog(){
     log = { since: last.at, by: last.by || '', groups: d.groups, mine: d.mine };
   }
   const ok = await exportSetChangePlot(log, last === undefined);
-  if (ok === false || cueReadOnly()) return;
+  if (ok === false || cueReadOnly() || (XCOV && covActive(XCOV).length)) return;
   _plotPending = { snap, n: log ? log.groups.length : -1 };
   const ask = document.getElementById('sent-ask');
   document.getElementById('sent-ask-note').textContent = log
@@ -3803,7 +4108,7 @@ async function sentAskYes(){
 }
 
 async function exportSetChangePlot(log, offline) {
-  const ordered = cuesInScriptOrder();
+  const ordered = xOrder();
   const changes = ordered.filter(c => c.type === SHIFT_TYPE_ID);
   if (!changes.length) { toast('No set changes to export'); return false; }
 
@@ -3822,7 +4127,7 @@ async function exportSetChangePlot(log, offline) {
   const showName = ssTitle(scriptId, rawName);   // the linked show, else the tidied file name
   const now = new Date();
   const exportedStr = now.toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' })
-    + ' at ' + now.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+    + ' at ' + now.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) + xCovNote();
 
   // Landscape: the plot is seven columns and Notes carries whole sentences
   // ("May need to come on later than this"), which wrap two and three deep on a
@@ -4173,7 +4478,7 @@ async function exportSetChangePlot(log, offline) {
         piece:  wrap(m.piece,  ci('piece')),
         action: wrap(m.action, ci('action')),
         wing:   wingLines(m, COLS[ci('wing')].w - PAD*2),
-        who:    wrap(m.who,    ci('who')),
+        who:    wrap(m.whoShow || m.who,    ci('who')),
         spike:  spikeCell(m),
         notes:  wrap(m.notes,  ci('notes')),
       };
@@ -4304,7 +4609,7 @@ async function exportSetChangePlot(log, offline) {
       keys.forEach(n => {
         const k = n === NOBODY ? NOBODY : n.toLowerCase();
         if (!crew.has(k)) crew.set(k, { name: n === NOBODY ? 'No one assigned' : n, items: [] });
-        crew.get(k).items.push({ scene: sceneNow, c, m, others: names.filter(o => o.toLowerCase() !== k) });
+        crew.get(k).items.push({ scene: sceneNow, c, m, others: xWith(m, k, names) });
       });
     });
   });
@@ -4561,7 +4866,7 @@ function changeShortNum(v) {
 // you see the gap), one block per SHIFT cue, one row per move.
 let _xlPlan = null;   // the ground plan picture, kept for the next export
 function setChangeSections() {
-  const ordered = cuesInScriptOrder();
+  const ordered = xOrder();
   const SCENE_LABELS = sceneLabels();
   const sections = [];
   let cur = null;
@@ -4590,7 +4895,7 @@ function setChangeSections() {
       piece:  String(m.piece  || ''),
       action: String(m.action || ''),
       wing:   wingText(m),
-      who:    String(m.who    || ''),
+      who:    String(m.whoShow || m.who || ''),
       spike:  spkMoveText(m, showId),
       notes:  String(m.notes  || '')
     })));
@@ -4757,7 +5062,7 @@ async function exportSetChangeXLSX() {
   const safe = showName.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'Show';
   const now = new Date();
   const exportedStr = now.toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' })
-    + ' at ' + now.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+    + ' at ' + now.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) + xCovNote();
 
   let ExcelJS;
   try {
@@ -5037,7 +5342,7 @@ async function exportSetChangeXLSX() {
   {
     const SCENE_LABELS = sceneLabels();
     let sceneNow = '';
-    cuesInScriptOrder().forEach(c => {
+    xOrder().forEach(c => {
       if (isSceneCue(c)) { sceneNow = SCENE_LABELS[c.id] || c.number || ''; return; }
       if (c.type !== SHIFT_TYPE_ID) return;
       (c.moves || []).forEach(m => {
@@ -5045,7 +5350,7 @@ async function exportSetChangeXLSX() {
         (names.length ? names : [NOBODY]).forEach(n => {
           const k = n === NOBODY ? NOBODY : n.toLowerCase();
           if (!crew.has(k)) crew.set(k, { name: n === NOBODY ? 'No one assigned' : n, items: [] });
-          crew.get(k).items.push({ scene: sceneNow, c, m, others: names.filter(o => o.toLowerCase() !== k) });
+          crew.get(k).items.push({ scene: sceneNow, c, m, others: xWith(m, k, names) });
         });
       });
     });
@@ -8958,6 +9263,6 @@ function clVerReady(tag, once){
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clVerCheck(); });
 setTimeout(clVerCheck, 4000);
 </script>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">11.16 v1 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.02 v1 dev</div>
 </body>
 </html>
