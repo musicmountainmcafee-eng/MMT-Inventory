@@ -44,14 +44,19 @@ ol li{margin:6px 0}h3{margin-top:28px}</style></head>
  *   New_Assets      a row is added when an item is added (same as before)
  *   Paint_Library   the paint colors
  *   Prefix_Table    read only: category prefixes and subcategory codes
+ *   Item_Loans      one row per batch of a set that&#x27;s out (&quot;4 chairs to
+ *                   Jones Players&quot;), made the first time part of a set
+ *                   goes out; the row goes when that batch comes back
  *   KVStore         only its &quot;catalog&quot; row: the public catalog&#x27;s settings
  *                   (whether rental prices show)
  *
  * The public catalog (index.html) asks for action=catalog and gets only what
  * the public may see. Everything else needs the staff key (the dashboard PIN),
  * which the dashboard and the catalog&#x27;s staff view send with each request.
- * Columns are found by their header text, so nothing has to move, and no
- * column is ever added, removed or renamed.
+ * Columns are found by their header text, so nothing has to move. Two are
+ * added at the end the first time they&#x27;re needed: &quot;Not For Rent&quot; on Inventory
+ * and &quot;How Many&quot; on Form_Responses. Nothing is removed or renamed. A removed
+ * item keeps its row: its Status reads REMOVED and it leaves every list.
  *
  * SAFETY SWITCH: while WRITES_ON is false this script only reads. Check that
  * the dashboard shows your inventory correctly, then set it to true, save,
@@ -59,11 +64,11 @@ ol li{margin:6px 0}h3{margin-top:28px}</style></head>
  */
 const SHEET_ID  = &#x27;1ZC6eyjym1wLtPNG9G_rNFP_Txke1-VJtt7mrPsL0WOA&#x27;;
 const WRITES_ON = true;   // saving is on (switched on 10.16)
-const VERSION   = &#x27;inv-7&#x27;;   // inv-N: self-update only moves to a higher N
+const VERSION   = &#x27;inv-8&#x27;;   // inv-N: self-update only moves to a higher N
 // The dashboard PIN. Change it here and in the dashboard together.
 const STAFF_KEY = &#x27;1483&#x27;;
 
-const TAB = { inv: &#x27;Inventory&#x27;, log: &#x27;Form_Responses&#x27;, added: &#x27;New_Assets&#x27;, paint: &#x27;Paint_Library&#x27;, prefix: &#x27;Prefix_Table&#x27;, photos: &#x27;Item_Photos&#x27;, drops: &#x27;Drop Inventory&#x27; };
+const TAB = { inv: &#x27;Inventory&#x27;, log: &#x27;Form_Responses&#x27;, added: &#x27;New_Assets&#x27;, paint: &#x27;Paint_Library&#x27;, prefix: &#x27;Prefix_Table&#x27;, photos: &#x27;Item_Photos&#x27;, drops: &#x27;Drop Inventory&#x27;, loans: &#x27;Item_Loans&#x27; };
 
 // The Inventory headers this script uses, by job. Each lists the spellings it
 // accepts (case and spaces at the ends don&#x27;t matter).
@@ -87,7 +92,12 @@ const INV_COLS = {
   lastShow:    [&#x27;Last Used Show&#x27;],
   labelText:   [&#x27;Label Text&#x27;],
   subcatCode:  [&#x27;Subcat Code&#x27;],
+  notForRent:  [&#x27;Not For Rent&#x27;],
 };
+// Item_Loans: one row per batch of a set that&#x27;s out.
+const LOAN_HEAD = [&#x27;Loan ID&#x27;, &#x27;Asset ID&#x27;, &#x27;Name&#x27;, &#x27;How Many&#x27;, &#x27;Out To&#x27;, &#x27;Type&#x27;, &#x27;Due Back&#x27;, &#x27;Out On&#x27;, &#x27;Out By&#x27;, &#x27;Note&#x27;];
+const LOAN_COLS = { loanId: [&#x27;Loan ID&#x27;], assetId: [&#x27;Asset ID&#x27;], name: [&#x27;Name&#x27;], qty: [&#x27;How Many&#x27;], who: [&#x27;Out To&#x27;], type: [&#x27;Type&#x27;],
+  dueBack: [&#x27;Due Back&#x27;], outOn: [&#x27;Out On&#x27;], staff: [&#x27;Out By&#x27;], note: [&#x27;Note&#x27;] };
 // The Drop Inventory tab: one row per drop. Made by the first import or the
 // first drop added.
 const DROP_HEAD = [&#x27;Asset ID&#x27;, &#x27;Drop #&#x27;, &#x27;Name&#x27;, &#x27;Size&#x27;, &#x27;Kind&#x27;, &#x27;Category&#x27;, &#x27;Stored At&#x27;, &#x27;Status&#x27;, &#x27;Current show&#x27;, &#x27;due back&#x27;,
@@ -110,6 +120,7 @@ const LOG_COLS = {
   staff:     [&#x27;Your Name&#x27;],
   type:      [&#x27;Type&#x27;],
   photo:     [&#x27;Photo (Optional)&#x27;, &#x27;Photo&#x27;],
+  qty:       [&#x27;How Many&#x27;],
 };
 const PAINT_COLS = {
   id: [&#x27;ID&#x27;], name: [&#x27;Name&#x27;], brand: [&#x27;Brand&#x27;], code: [&#x27;Code&#x27;], hex: [&#x27;Hex&#x27;],
@@ -126,7 +137,7 @@ function doGet(e) {
     if (p.action === &#x27;catalog&#x27;) return out(withVer(catalog(ss, staffOk(p))), cb);
     if (p.action &amp;&amp; !staffOk(p)) return out(withVer({ success: false, needKey: true, error: &#x27;Staff PIN needed.&#x27; }), cb);
     switch (p.action) {
-      case &#x27;all&#x27;:       res = { success: true, items: readItems(ss), history: readHistory(ss), paints: readPaints(ss), prefixes: readPrefixes(ss), nextId: nextAssetId(ss), dropSettings: dropSettings(ss) }; break;
+      case &#x27;all&#x27;:       res = { success: true, items: readItems(ss), removed: readItems(ss, true), history: readHistory(ss), paints: readPaints(ss), prefixes: readPrefixes(ss), nextId: nextAssetId(ss), dropSettings: dropSettings(ss) }; break;
       case &#x27;inventory&#x27;: res = { success: true, items: readItems(ss) }; break;
       case &#x27;history&#x27;:   res = { success: true, history: readHistory(ss) }; break;
       case &#x27;paints&#x27;:    res = { success: true, paints: readPaints(ss) }; break;
@@ -151,26 +162,43 @@ function doPost(e) {
   try { lock.waitLock(20000); }
   catch (err) { return out({ success: false, error: &#x27;The Sheet is busy, try again in a moment.&#x27; }); }
   try {
+    // A save sent again (the phone lost signal before the answer came back)
+    // gets the first answer, so nothing is added or moved twice.
+    const rq = str(data.reqId) ? &#x27;rq_&#x27; + str(data.reqId).slice(0, 80) : &#x27;&#x27;;
+    if (rq) { let hit = null; try { hit = CacheService.getScriptCache().get(rq); } catch (e) {} if (hit) { const r0 = JSON.parse(hit); r0.replayed = true; return out(r0); } }
     const ss = book();
-    switch (data.action) {
-      case &#x27;checkInOut&#x27;:  return out(checkInOut(ss, data));
-      case &#x27;addAsset&#x27;:    return out(addAsset(ss, data));
-      case &#x27;editAsset&#x27;:   return out(editAsset(ss, data));
-      case &#x27;savePaint&#x27;:   return out(savePaint(ss, data));
-      case &#x27;deletePaint&#x27;: return out(deletePaint(ss, data));
-      case &#x27;setPhotos&#x27;:   return out(setPhotos(ss, data));
-      case &#x27;addDrop&#x27;:     return out(addDrop(ss, data));
-      case &#x27;importDrops&#x27;: return out(importDrops(ss, data));
-      case &#x27;dropSettings&#x27;: return out(saveDropSettings(ss, data));
-      case &#x27;renameDropValue&#x27;: return out(renameDropValue(ss, data));
-      case &#x27;bulkEditDrops&#x27;: return out(bulkEditDrops(ss, data));
+    const res = run_(ss, data);
+    if (rq &amp;&amp; res &amp;&amp; res.success) {
+      let txt = JSON.stringify(res);
+      if (txt.length &gt; 90000) txt = JSON.stringify({ success: true, assetId: res.assetId, tagId: res.tagId, updated: res.updated, skipped: res.skipped, slim: true });
+      try { CacheService.getScriptCache().put(rq, txt, 21600); } catch (e) {}
     }
-    return out({ success: false, error: &#x27;Unknown action&#x27; });
+    return out(res);
   } catch (err) {
     return out({ success: false, error: String(err &amp;&amp; err.message || err) });
   } finally {
     SpreadsheetApp.flush();
     lock.releaseLock();
+  }
+}
+function run_(ss, data) {
+  {
+    switch (data.action) {
+      case &#x27;removeAsset&#x27;: return removeAsset(ss, data);
+      case &#x27;restoreAsset&#x27;: return restoreAsset(ss, data);
+      case &#x27;checkInOut&#x27;:  return checkInOut(ss, data);
+      case &#x27;addAsset&#x27;:    return addAsset(ss, data);
+      case &#x27;editAsset&#x27;:   return editAsset(ss, data);
+      case &#x27;savePaint&#x27;:   return savePaint(ss, data);
+      case &#x27;deletePaint&#x27;: return deletePaint(ss, data);
+      case &#x27;setPhotos&#x27;:   return setPhotos(ss, data);
+      case &#x27;addDrop&#x27;:     return addDrop(ss, data);
+      case &#x27;importDrops&#x27;: return importDrops(ss, data);
+      case &#x27;dropSettings&#x27;: return saveDropSettings(ss, data);
+      case &#x27;renameDropValue&#x27;: return renameDropValue(ss, data);
+      case &#x27;bulkEditDrops&#x27;: return bulkEditDrops(ss, data);
+    }
+    return { success: false, error: &#x27;Unknown action&#x27; };
   }
 }
 
@@ -193,7 +221,7 @@ function catalogSettings(ss) {
 // The public get what a renter may see; staff get everything.
 function catalog(ss, staff) {
   const settings = catalogSettings(ss);
-  const items = readItems(ss).filter(it =&gt; !it.drop).map(it =&gt; {
+  const items = readItems(ss).filter(it =&gt; !it.drop &amp;&amp; (staff || !it.notForRent)).map(it =&gt; {
     if (staff) return it;
     const pub = { assetId: it.assetId, tagId: it.tagId, name: it.name, quantity: it.quantity, photo: it.photo,
       category: it.category, subcategory: it.subcategory };   // availability is for staff only
@@ -592,17 +620,26 @@ function rowToItem(ss, r, c, rowNum) {
     status: str(g(&#x27;status&#x27;)).toUpperCase(), dueBack: dayStr(ss, g(&#x27;dueBack&#x27;)), type: str(g(&#x27;type&#x27;)),
     currentShow: str(g(&#x27;currentShow&#x27;)), rental: str(g(&#x27;rental&#x27;)), replacement: str(g(&#x27;replacement&#x27;)),
     notes: str(g(&#x27;notes&#x27;)), lastDate: dayStr(ss, g(&#x27;lastDate&#x27;)), lastShow: str(g(&#x27;lastShow&#x27;)),
+    notForRent: isYes(g(&#x27;notForRent&#x27;)),
   };
 }
+function isYes(v) { return v === true || /^(y|yes|true|x|1|not for rent)$/i.test(str(v)); }
+function isRemoved(it) { return str(it.status).toUpperCase() === &#x27;REMOVED&#x27;; }
 
-function readItems(ss) {
+// Removed items (Status REMOVED) are left out, unless asked for on their own.
+function readItems(ss, removedOnly) {
   const { values, c } = invTable(ss);
   const items = [];
   for (let i = 1; i &lt; values.length; i++) {
     const r = values[i];
     if (!str(r[c.assetId]) &amp;&amp; !str(r[c.name])) continue;   // blank rows
-    items.push(rowToItem(ss, r, c, i + 1));
+    const it = rowToItem(ss, r, c, i + 1);
+    if (isRemoved(it) !== !!removedOnly) continue;
+    items.push(it);
   }
+  if (removedOnly) return items;
+  const loans = readLoans(ss);
+  items.forEach(it =&gt; { if (!it.drop) it.loans = loans[idKey(it.assetId)] || []; });
   const dt = dropTable(ss, false);
   if (dt) for (let i = 1; i &lt; dt.values.length; i++) {
     if (str(dt.values[i][dt.c.assetId])) items.push(rowToItem(ss, dt.values[i], dt.c, i + 1));
@@ -674,7 +711,8 @@ function readHistory(ss) {
     const a = str(g(r, &#x27;action&#x27;)).toUpperCase();
     outRows.push({
       when: stampStr(ss, g(r, &#x27;when&#x27;)), assetId: str(g(r, &#x27;assetId&#x27;)),
-      action: a.indexOf(&#x27;OUT&#x27;) &gt; -1 ? &#x27;OUT&#x27; : a.indexOf(&#x27;IN&#x27;) &gt; -1 ? &#x27;IN&#x27; : a,
+      action: a === &#x27;REMOVED&#x27; || a === &#x27;RESTORED&#x27; ? a : a.indexOf(&#x27;OUT&#x27;) &gt; -1 ? &#x27;OUT&#x27; : a.indexOf(&#x27;IN&#x27;) &gt; -1 ? &#x27;IN&#x27; : a,
+      qty: str(g(r, &#x27;qty&#x27;)),
       who: str(g(r, &#x27;who&#x27;)), dueBack: dayStr(ss, g(r, &#x27;dueBack&#x27;)), condition: str(g(r, &#x27;condition&#x27;)),
       staff: str(g(r, &#x27;staff&#x27;)), type: str(g(r, &#x27;type&#x27;)),
     });
@@ -784,6 +822,7 @@ function checkInOut(ss, d) {
   const condition = str(d.condition), note = str(d.note);
   const conditionText = status === &#x27;IN&#x27; ? [condition, note].filter(Boolean).join(&#x27;: &#x27;) : note;
   const updated = [], skipped = [], notFound = [];
+  const ctx = { now, today, who, type, staff, condition, note, conditionText, status, log, d };
 
   ids.forEach(id =&gt; {
     const { sh, values, c } = tableOf(id);
@@ -791,6 +830,15 @@ function checkInOut(ss, d) {
     if (i &lt; 0) { notFound.push(id); return; }
     const r = values[i], rowNum = i + 1;
     const cur = str(r[c.status]).toUpperCase();
+    if (cur === &#x27;REMOVED&#x27;) { notFound.push(id); return; }
+    // A set (How many over 1) goes out and comes back in batches.
+    if (!isDropId(id) &amp;&amp; (Number(str(r[c.quantity])) || 1) &gt; 1) {
+      const res = setMove_(ss, id, ctx);
+      if (res === &#x27;skip&#x27;) skipped.push({ assetId: id, status: cur, who: str(c.currentShow &gt; -1 ? r[c.currentShow] : &#x27;&#x27;) });
+      else if (res &amp;&amp; res.error) skipped.push({ assetId: id, status: cur, why: res.error });
+      else updated.push(id);
+      return;
+    }
     if (cur === status &amp;&amp; !d.force) { skipped.push({ assetId: id, status: cur, who: str(c.currentShow &gt; -1 ? r[c.currentShow] : &#x27;&#x27;) }); return; }
     setCell(sh, rowNum, c.status, status);
     if (status === &#x27;OUT&#x27;) {
@@ -822,8 +870,191 @@ function checkInOut(ss, d) {
   });
   SpreadsheetApp.flush();
   const F = {};
-  const items = updated.map(id =&gt; { const k = isDropId(id) ? &#x27;drop&#x27; : &#x27;inv&#x27;; const f = F[k] = F[k] || tableFor(ss, id); const i = findRow(f.values, f.c, id); return rowToItem(ss, f.values[i], f.c, i + 1); });
+  const loans = readLoans(ss);
+  const items = updated.map(id =&gt; { const k = isDropId(id) ? &#x27;drop&#x27; : &#x27;inv&#x27;; const f = F[k] = F[k] || tableFor(ss, id); const i = findRow(f.values, f.c, id); const it = rowToItem(ss, f.values[i], f.c, i + 1); if (!it.drop) it.loans = loans[idKey(id)] || []; return it; });
   return { success: true, updated, skipped, notFound, items };
+}
+
+// ── Sets: batches out ───────────────────────────────────────────────────────
+// A set&#x27;s How many is the whole set. Each batch out is a row in Item_Loans.
+// The item&#x27;s own Status / Current show / due back stay a readable summary:
+// Status is OUT only when every piece is out; Current show reads like
+// &quot;4 Jones Players; 2 Frosty&quot;; due back is the soonest.
+function loanTable(ss, create) {
+  let sh = tab(ss, TAB.loans, false);
+  if (!sh) {
+    if (!create) return null;
+    sh = ss.insertSheet(TAB.loans);
+    sh.appendRow(LOAN_HEAD);
+    sh.setFrozenRows &amp;&amp; sh.setFrozenRows(1);
+  }
+  const values = sh.getDataRange().getValues();
+  return { sh, values, c: colMap(values[0] || [], LOAN_COLS) };
+}
+function readLoans(ss) {
+  const t = loanTable(ss, false), map = {};
+  if (!t) return map;
+  for (let i = 1; i &lt; t.values.length; i++) {
+    const r = t.values[i], g = k =&gt; (t.c[k] &gt; -1 ? r[t.c[k]] : &#x27;&#x27;);
+    const id = idKey(g(&#x27;assetId&#x27;)); if (!id || !str(g(&#x27;loanId&#x27;))) continue;
+    (map[id] = map[id] || []).push({ loanId: str(g(&#x27;loanId&#x27;)), qty: Number(str(g(&#x27;qty&#x27;))) || 1, who: str(g(&#x27;who&#x27;)), type: str(g(&#x27;type&#x27;)),
+      dueBack: dayStr(ss, g(&#x27;dueBack&#x27;)), outOn: dayStr(ss, g(&#x27;outOn&#x27;)), staff: str(g(&#x27;staff&#x27;)), note: str(g(&#x27;note&#x27;)) });
+  }
+  return map;
+}
+// How many of this item are out. A set that went out the old way (Status OUT,
+// no batch rows) counts as all of it out.
+function loanTotal(ss, assetId, item) {
+  const l = readLoans(ss)[idKey(assetId)] || [];
+  if (l.length) return l.reduce((a, x) =&gt; a + x.qty, 0);
+  return item &amp;&amp; str(item.status).toUpperCase() === &#x27;OUT&#x27; ? (Number(item.quantity) || 1) : 0;
+}
+function itemWithLoans(ss, assetId) {
+  if (isDropId(assetId)) return null;
+  const t = invTable(ss), i = findRow(t.values, t.c, assetId);
+  if (i &lt; 0) return null;
+  const it = rowToItem(ss, t.values[i], t.c, i + 1);
+  it.loans = readLoans(ss)[idKey(assetId)] || [];
+  return it;
+}
+// Rewrite the item&#x27;s summary cells from its batches. Only after a move, or
+// when it has batches: a set out the old way (no batches) is left as it is.
+function loanSummary(ss, assetId, afterMove) {
+  const t = invTable(ss), i = findRow(t.values, t.c, assetId);
+  if (i &lt; 0) return;
+  const rowNum = i + 1, q = Number(str(t.values[i][t.c.quantity])) || 1;
+  const l = readLoans(ss)[idKey(assetId)] || [];
+  if (!l.length &amp;&amp; !afterMove) return;
+  const out = l.reduce((a, x) =&gt; a + x.qty, 0);
+  const due = l.map(x =&gt; x.dueBack).filter(Boolean).sort()[0] || &#x27;&#x27;;
+  const types = l.map(x =&gt; x.type).filter(Boolean).filter((x, k, a) =&gt; a.indexOf(x) === k);
+  setCell(t.sh, rowNum, t.c.status, out &gt;= q &amp;&amp; out &gt; 0 ? &#x27;OUT&#x27; : &#x27;IN&#x27;);
+  setCell(t.sh, rowNum, t.c.currentShow, l.map(x =&gt; x.qty + &#x27; &#x27; + x.who).join(&#x27;; &#x27;));
+  setCell(t.sh, rowNum, t.c.dueBack, due ? toDate(due) : &#x27;&#x27;);
+  setCell(t.sh, rowNum, t.c.type, types.join(&#x27;, &#x27;));
+}
+function logMove_(ctx, row) {
+  if (!ctx.log) return;
+  if (&#x27;qty&#x27; in row) ensureCol_(ctx.log, &#x27;How Many&#x27;);
+  appendByHeaders(ctx.log, LOG_COLS, row);
+}
+// One set&#x27;s move. OUT takes d.qty[id] pieces (all that are in, if not given) as
+// a new batch d.loanIds[id] (made here if not given). IN takes d.returns:
+// [{ assetId, loanId, n }]; with none given, every batch comes back.
+// Returns &#x27;skip&#x27; when there&#x27;s nothing to do (a resend, or none left).
+function setMove_(ss, id, x) {
+  const d = x.d, t = invTable(ss), i = findRow(t.values, t.c, id);
+  const r = t.values[i], rowNum = i + 1, c = t.c;
+  const q = Number(str(r[c.quantity])) || 1;
+  const name = str(r[c.name]), aid = str(r[c.assetId]);
+  let lt = loanTable(ss, false);
+  let loans = (readLoans(ss)[idKey(id)] || []);
+  // Out the old way (whole set, no batch rows): turn it into one batch first.
+  if (!loans.length &amp;&amp; str(r[c.status]).toUpperCase() === &#x27;OUT&#x27;) {
+    lt = loanTable(ss, true);
+    appendByHeaders(lt.sh, LOAN_COLS, { loanId: &#x27;L-&#x27; + aid + &#x27;-old&#x27;, assetId: aid, name, qty: q, who: str(r[c.currentShow]) || &#x27;Out&#x27;,
+      type: str(r[c.type]), dueBack: r[c.dueBack] || &#x27;&#x27;, outOn: r[c.lastDate] || &#x27;&#x27;, staff: &#x27;&#x27;, note: &#x27;out before batches&#x27; });
+    loans = readLoans(ss)[idKey(id)] || [];
+  }
+  const outNow = loans.reduce((a, l) =&gt; a + l.qty, 0);
+  if (x.status === &#x27;OUT&#x27;) {
+    const loanId = str(d.loanIds &amp;&amp; d.loanIds[id]) || (&#x27;L&#x27; + Utilities.getUuid().slice(0, 8));
+    if (loans.some(l =&gt; l.loanId === loanId)) return &#x27;skip&#x27;;
+    const avail = q - outNow;
+    if (avail &lt;= 0) return &#x27;skip&#x27;;
+    const want = d.qty &amp;&amp; d.qty[id] != null ? Math.floor(Number(d.qty[id])) : avail;
+    if (!(want &gt; 0)) return &#x27;skip&#x27;;
+    if (want &gt; avail) return { error: &#x27;Only &#x27; + avail + &#x27; of &#x27; + name + &#x27; are in.&#x27; };
+    lt = loanTable(ss, true);
+    appendByHeaders(lt.sh, LOAN_COLS, { loanId, assetId: aid, name, qty: want, who: x.who, type: x.type,
+      dueBack: toDate(d.dueBack), outOn: x.today, staff: x.staff, note: x.note });
+    setCell(t.sh, rowNum, c.lastDate, x.today);
+    setCell(t.sh, rowNum, c.lastShow, x.who);
+    SpreadsheetApp.flush();
+    loanSummary(ss, id, true);
+    logMove_(x, { when: x.now, assetId: aid, action: &#x27;OUT&#x27;, who: x.who, dueBack: toDate(d.dueBack), condition: x.note, staff: x.staff, type: x.type, qty: want });
+    return &#x27;ok&#x27;;
+  }
+  // IN
+  const asked = Array.isArray(d.returns) ? d.returns.filter(z =&gt; idKey(z.assetId) === idKey(id)) : null;
+  const plan = asked &amp;&amp; asked.length ? asked.map(z =&gt; ({ loanId: str(z.loanId), n: Math.floor(Number(z.n)) || 0 }))
+    : loans.map(l =&gt; ({ loanId: l.loanId, n: l.qty }));
+  let back = 0;
+  plan.forEach(p =&gt; {
+    const l = loans.find(z =&gt; z.loanId === p.loanId);
+    if (!l || p.n &lt;= 0) return;                       // already back (a resend)
+    const n = Math.min(p.n, l.qty);
+    lt = loanTable(ss, false);
+    for (let k = lt.values.length - 1; k &gt;= 1; k--) {
+      if (str(lt.values[k][lt.c.loanId]) !== l.loanId) continue;
+      if (n &gt;= l.qty) lt.sh.deleteRow(k + 1); else setCell(lt.sh, k + 1, lt.c.qty, l.qty - n);
+      break;
+    }
+    back += n;
+    logMove_(x, { when: x.now, assetId: aid, action: &#x27;IN&#x27;, who: l.who, dueBack: &#x27;&#x27;, condition: x.conditionText, staff: x.staff, type: &#x27;&#x27;, qty: n });
+  });
+  if (!back) return &#x27;skip&#x27;;
+  if ((x.condition &amp;&amp; x.condition !== &#x27;Good&#x27;) || x.note) {
+    const stamp = &#x27;[&#x27; + Utilities.formatDate(x.now, tz(ss), &#x27;MMM d, yyyy&#x27;) + &#x27;] &#x27; + back + &#x27; back: &#x27; + x.conditionText;
+    const prev = str(c.notes &gt; -1 ? r[c.notes] : &#x27;&#x27;);
+    const next = prev ? prev + &#x27;\n&#x27; + stamp : stamp;
+    if (next.length &lt;= 45000) setCell(t.sh, rowNum, c.notes, next);
+  }
+  SpreadsheetApp.flush();
+  loanSummary(ss, id, true);
+  return &#x27;ok&#x27;;
+}
+
+// A column made the first time it&#x27;s needed, at the end of the header row.
+function ensureCol_(sh, header) {
+  const last = Math.max(1, sh.getLastColumn());
+  const head = sh.getRange(1, 1, 1, last).getValues()[0].map(h =&gt; str(h).toLowerCase());
+  const at = head.indexOf(header.toLowerCase());
+  if (at &gt; -1) return at;
+  sh.getRange(1, last + 1).setValue(header);
+  return last;
+}
+function ensureInvCol(ss, key, header) {
+  let t = invTable(ss);
+  if (t.c[key] &gt; -1) return t;
+  ensureCol_(t.sh, header);
+  return invTable(ss);
+}
+
+// ── Remove / restore ────────────────────────────────────────────────────────
+// Removing keeps the row: Status becomes REMOVED and a dated line goes on the
+// notes and in the log. Its ID is never given out again.
+function removeAsset(ss, d) {
+  if (isDropId(d.assetId)) return { success: false, error: &#x27;Drops can\&#x27;t be removed here yet.&#x27; };
+  const t = invTable(ss), i = findRow(t.values, t.c, d.assetId);
+  if (i &lt; 0) return { success: false, error: &#x27;Item not found: &#x27; + d.assetId };
+  const it = rowToItem(ss, t.values[i], t.c, i + 1);
+  if (isRemoved(it)) return { success: true, already: true, assetId: it.assetId };
+  if (str(it.status).toUpperCase() === &#x27;OUT&#x27; || loanTotal(ss, d.assetId, it)) return { success: false, error: it.name + &#x27; is out right now. Check it in before removing it.&#x27; };
+  const now = new Date();
+  setCell(t.sh, i + 1, t.c.status, &#x27;REMOVED&#x27;);
+  const line = &#x27;[&#x27; + Utilities.formatDate(now, tz(ss), &#x27;MMM d, yyyy&#x27;) + &#x27;] Removed&#x27; + (str(d.staffName) ? &#x27; by &#x27; + str(d.staffName) : &#x27;&#x27;) + (str(d.reason) ? &#x27;: &#x27; + str(d.reason) : &#x27;&#x27;);
+  const prev = str(t.c.notes &gt; -1 ? t.values[i][t.c.notes] : &#x27;&#x27;);
+  if (t.c.notes &gt; -1 &amp;&amp; (prev + line).length &lt; 45000) setCell(t.sh, i + 1, t.c.notes, prev ? prev + &#x27;\n&#x27; + line : line);
+  const log = tab(ss, TAB.log, false);
+  if (log) appendByHeaders(log, LOG_COLS, { when: now, assetId: it.assetId, action: &#x27;REMOVED&#x27;, who: &#x27;&#x27;, dueBack: &#x27;&#x27;, condition: str(d.reason), staff: str(d.staffName), type: &#x27;&#x27; });
+  SpreadsheetApp.flush();
+  return { success: true, assetId: it.assetId };
+}
+function restoreAsset(ss, d) {
+  const t = invTable(ss), i = findRow(t.values, t.c, d.assetId);
+  if (i &lt; 0) return { success: false, error: &#x27;Item not found: &#x27; + d.assetId };
+  const it = rowToItem(ss, t.values[i], t.c, i + 1);
+  if (!isRemoved(it)) return { success: true, already: true, item: itemWithLoans(ss, d.assetId) };
+  const now = new Date();
+  setCell(t.sh, i + 1, t.c.status, &#x27;IN&#x27;);
+  const line = &#x27;[&#x27; + Utilities.formatDate(now, tz(ss), &#x27;MMM d, yyyy&#x27;) + &#x27;] Restored&#x27; + (str(d.staffName) ? &#x27; by &#x27; + str(d.staffName) : &#x27;&#x27;);
+  const prev = str(t.c.notes &gt; -1 ? t.values[i][t.c.notes] : &#x27;&#x27;);
+  if (t.c.notes &gt; -1 &amp;&amp; (prev + line).length &lt; 45000) setCell(t.sh, i + 1, t.c.notes, prev ? prev + &#x27;\n&#x27; + line : line);
+  const log = tab(ss, TAB.log, false);
+  if (log) appendByHeaders(log, LOG_COLS, { when: now, assetId: it.assetId, action: &#x27;RESTORED&#x27;, who: &#x27;&#x27;, dueBack: &#x27;&#x27;, condition: &#x27;&#x27;, staff: str(d.staffName), type: &#x27;&#x27; });
+  SpreadsheetApp.flush();
+  return { success: true, item: itemWithLoans(ss, d.assetId) };
 }
 
 function addAsset(ss, d) {
@@ -853,12 +1084,14 @@ function addAsset(ss, d) {
   set(&#x27;rental&#x27;, str(d.rentalValue)); set(&#x27;replacement&#x27;, str(d.replacementValue));
   set(&#x27;notes&#x27;, str(d.notes)); set(&#x27;photo&#x27;, str(d.photoUrl));
   set(&#x27;subcatCode&#x27;, subcatCode); set(&#x27;labelText&#x27;, labelText(tagId, name, location));
+  if (d.notForRent) { const t2 = ensureInvCol(ss, &#x27;notForRent&#x27;, &#x27;Not For Rent&#x27;); setCell(t2.sh, rowNum, t2.c.notForRent, &#x27;Yes&#x27;); }
 
   const added = tab(ss, TAB.added, false);
   if (added) added.appendRow([new Date(), name, category, subcategory, location, str(d.replacementValue), str(d.notes), str(d.photoUrl), Number(d.quantity) || 1, str(d.rentalValue)]);
   SpreadsheetApp.flush();
   const fresh = invTable(ss);
-  return { success: true, assetId, tagId, item: rowToItem(ss, fresh.values[rowNum - 1], fresh.c, rowNum) };
+  const item = rowToItem(ss, fresh.values[rowNum - 1], fresh.c, rowNum); item.loans = [];
+  return { success: true, assetId, tagId, item };
 }
 
 // Edit an item&#x27;s details. `base` is what the editor started from: a field
@@ -877,8 +1110,20 @@ function editAsset(ss, d) {
   }
   if (drop &amp;&amp; &#x27;shows&#x27; in fields) ensureDropCol({ sh, values, c }, &#x27;shows&#x27;, &#x27;Shows&#x27;);
   const allowed = drop ? [&#x27;dropNo&#x27;, &#x27;name&#x27;, &#x27;size&#x27;, &#x27;kind&#x27;, &#x27;cats&#x27;, &#x27;location&#x27;, &#x27;rental&#x27;, &#x27;replacement&#x27;, &#x27;notes&#x27;, &#x27;photo&#x27;, &#x27;shows&#x27;]
-    : [&#x27;name&#x27;, &#x27;category&#x27;, &#x27;subcategory&#x27;, &#x27;location&#x27;, &#x27;quantity&#x27;, &#x27;rental&#x27;, &#x27;replacement&#x27;, &#x27;notes&#x27;, &#x27;photo&#x27;];
+    : [&#x27;name&#x27;, &#x27;category&#x27;, &#x27;subcategory&#x27;, &#x27;location&#x27;, &#x27;quantity&#x27;, &#x27;rental&#x27;, &#x27;replacement&#x27;, &#x27;notes&#x27;, &#x27;photo&#x27;, &#x27;notForRent&#x27;];
   const changed = [], conflicts = [];
+  if (!drop &amp;&amp; &#x27;notForRent&#x27; in fields) {
+    const t2 = ensureInvCol(ss, &#x27;notForRent&#x27;, &#x27;Not For Rent&#x27;); c.notForRent = t2.c.notForRent;
+    fields.notForRent = isYes(fields.notForRent) ? &#x27;Yes&#x27; : &#x27;&#x27;;
+    now.notForRent = now.notForRent ? &#x27;Yes&#x27; : &#x27;&#x27;;
+    if (&#x27;notForRent&#x27; in base) base.notForRent = isYes(base.notForRent) ? &#x27;Yes&#x27; : &#x27;&#x27;;
+  }
+  // A set can&#x27;t shrink below what&#x27;s out right now.
+  if (!drop &amp;&amp; &#x27;quantity&#x27; in fields) {
+    const outNow = loanTotal(ss, d.assetId, now);
+    const q = Number(str(fields.quantity)) || 1;
+    if (outNow &amp;&amp; q &lt; outNow) return { success: false, error: outNow + &#x27; of these are out right now, so How many can\&#x27;t go below &#x27; + outNow + &#x27;.&#x27; };
+  }
   allowed.forEach(k =&gt; {
     if (!(k in fields)) return;
     const v = str(fields[k]);
@@ -891,7 +1136,8 @@ function editAsset(ss, d) {
     setCell(sh, rowNum, c.labelText, labelText(now.tagId, now.name, now.location));
   SpreadsheetApp.flush();
   const fresh = tableFor(ss, d.assetId);
-  return { success: true, changed, conflicts, item: rowToItem(ss, fresh.values[i], fresh.c, rowNum) };
+  if (!drop &amp;&amp; changed.indexOf(&#x27;quantity&#x27;) &gt; -1) loanSummary(ss, d.assetId);
+  return { success: true, changed, conflicts, item: itemWithLoans(ss, d.assetId) || rowToItem(ss, fresh.values[i], fresh.c, rowNum) };
 }
 
 function savePaint(ss, d) {
