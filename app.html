@@ -1603,6 +1603,8 @@
 .iv-search input { flex: 1; min-width: 0; border: none !important; background: none !important; font: 400 16px 'DM Sans', sans-serif; color: var(--text); outline: none; padding: 0 !important; box-shadow: none !important; }
 .iv-chips { display: flex; gap: 6px; padding: 10px 0; overflow-x: auto; scrollbar-width: none; }
 .iv-chips::-webkit-scrollbar { display: none; }
+.iv-chips.wrap { flex-wrap: wrap; overflow: visible; row-gap: 8px; }
+.iv-chips.wrap select.iv-chip { max-width: 46vw; }
 .iv-chip { height: 36px; min-height: 36px !important; padding: 0 13px !important; border: 1px solid var(--border-strong, var(--border)) !important; border-radius: 18px !important; background: var(--surface) !important; font-size: 13px !important; font-weight: 600 !important; color: var(--text) !important; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
 .iv-chip small { font: 500 11px 'DM Mono', monospace; opacity: .75; }
 .iv-chip.on { background: var(--purple) !important; border-color: var(--purple) !important; color: #fff !important; }
@@ -1623,6 +1625,13 @@ select.iv-chip { appearance: none; -webkit-appearance: none; padding-right: 28px
 .iv-row.sel { background: var(--purple-light); }
 .iv-ph { width: 56px; height: 56px; border-radius: 10px; background: var(--iv-ph); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--text-faint); overflow: hidden; }
 .iv-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.iv-ph.none { background: transparent; border: 1px dashed var(--border-strong, var(--border)); opacity: .7; }
+.iv-ph.none svg { width: 18px; height: 18px; }
+.iv-hero.none { height: 96px; }
+.iv-dlist { margin: 10px 16px 16px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.iv-dlist .iv-sec { position: static; }
+.iv-sideitem.dim { color: var(--text-muted) !important; font-style: italic; }
+.iv-sidelbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .iv-ph.s40 { width: 44px; height: 44px; border-radius: 8px; }
 .iv-mid { flex: 1; min-width: 0; }
 .iv-nm { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -6122,6 +6131,8 @@ table td { font-size: 14px !important; }
   .wh-room .wh-cell span { font-size:10px; font-weight:500; opacity:.85; }
   .wh-stairs { position:absolute; left:-2px; top:-2px; transform:translate(-100%,0); font-size:10px; color:var(--text-muted); white-space:nowrap; padding-right:4px; }
   .wh-edge { font-size:11px; color:var(--text-muted); text-align:center; margin:4px 0; }
+  .wh-cnt { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .wh-cnt span { margin-right:auto; }
   .wh-secbox { border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:10px; }
   .wh-pscroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -4px; padding:0 4px 4px; }
   .wh-plan.pick { margin:0; max-width:none !important; flex-shrink:0; }
@@ -7819,7 +7830,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.04 v1</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.04 v2</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -8720,7 +8731,7 @@ function switchTab(tab) {
   if (tab === 'calendar' && typeof renderCalendar === 'function') renderCalendar(true);
   if ((tab === 'inventory' || tab === 'drops') && typeof renderInventoryTab === 'function') {
     const scope = tab === 'drops' ? 'drops' : 'pieces';
-    if (iv.scope !== scope) { iv.scope = scope; iv.need = ''; iv.multi = false; iv.q = ''; iv.cat = ''; iv.dcat = ''; iv.status = 'all'; iv.sel.clear(); iv.detail = ''; ivCloseAll(); }
+    if (iv.scope !== scope) { iv.scope = scope; iv.need = ''; iv.multi = false; iv.q = ''; iv.cat = ''; iv.spot = ''; iv.dcat = ''; iv.status = 'all'; iv.sel.clear(); iv.detail = ''; ivCloseAll(); }
     renderInventoryTab();
   }
   if (tab === 'storagemap' && typeof ensureStorageMapLoaded === 'function') ensureStorageMapLoaded();
@@ -16037,7 +16048,7 @@ function ivHasIn(i) { return ivIsSet(i) ? ivInQty(i) > 0 : i.status !== 'OUT'; }
 function ivIsLate(i) { return ivIsOut(i) && ivDaysLate(i) > 0; }
 function ivReq(p) { return (p || 'r') + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function ivItem(id) { const k = String(id || '').toUpperCase(); return allItems.find(i => i.assetId.toUpperCase() === k); }
-function ivPhoto(i, cls) { return `<div class="iv-ph${cls ? ' ' + cls : ''}">${i && i.photo ? `<img src="${ivE(i.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : IV_ICON.photo}</div>`; }
+function ivPhoto(i, cls) { return `<div class="iv-ph${cls ? ' ' + cls : ''}${i && i.photo ? '' : ' none'}">${i && i.photo ? `<img src="${ivE(i.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : IV_ICON.photo}</div>`; }
 function ivWho(i) { return i.currentShow || 'someone'; }
 function ivStatusLine(i) {
   if (!ivIsOut(i)) return { cls: '', text: i.location || 'No storage spot yet' };
@@ -16080,7 +16091,7 @@ function ivBig(raw) {
 // The Set Pieces tab and the Drops tab are the same screens over different items.
 // The inventory script this page expects. From inv-7 on, the script updates
 // itself from GitHub when asked; older ones need one last paste.
-const IV_SCRIPT_WANT = 8;
+const IV_SCRIPT_WANT = 10;   // inv-10: Size and Description for renters
 function ivScriptNo() { const m = /inv-(\d+)/.exec(iv.version || ''); return m ? +m[1] : 0; }
 function ivScriptNote() {
   if (!iv.loaded || iv.src !== 'api' || !iv.version || ivScriptNo() >= IV_SCRIPT_WANT) return '';
@@ -16100,8 +16111,27 @@ function ivDrops() { return iv.scope === 'drops'; }
 function ivAll() { const d = ivDrops(); return allItems.filter(i => !!i.drop === d); }
 function ivGroupOf(i) { return i.drop ? (i.kind || 'No kind') : (i.category || 'No category'); }
 function ivDropNum(i) { const n = parseFloat(i.dropNo); return isNaN(n) ? 1e9 : n; }
+// ── Set piece list: how it's ordered and grouped, a spot filter, grid or list on a computer.
+// Kept per device (localStorage); nothing here is saved to the Sheet.
+function ivViewPrefs() { try { return JSON.parse(localStorage.getItem('mmt_iv_view') || '{}') || {}; } catch (e) { return {}; } }
+function ivViewSet(k, v) { const p = ivViewPrefs(); p[k] = v; try { localStorage.setItem('mmt_iv_view', JSON.stringify(p)); } catch (e) {} iv['v_' + k] = v; ivRender(); }
+function ivOrder() { return iv.v_order || ivViewPrefs().order || 'cat'; }   // cat | spot | az | new
+const IV_ORDERS = { cat: 'By category', spot: 'By spot', az: 'A to Z', new: 'Newest first' };
+function ivPView() { const v = iv.v_pview || ivViewPrefs().pview; if (v === 'grid' || v === 'list') return v; const l = ivAll(); return l.filter(i => i.photo).length * 2 >= l.length && l.length ? 'grid' : 'list'; }
+function ivSpotKey(i) { const m = typeof whFind === 'function' ? whFind(i.location) : null; return m ? m.spot.id : String(i.location || '').trim() ? '__off' : '__none'; }
+function ivSpotLabel(k) { if (k === '__off') return 'Not on the map'; if (k === '__none') return 'No spot yet'; const s = whSpot(k); return s ? s.name : k; }
+function ivSpotRank(k) { return k === '__off' ? '￿1' : k === '__none' ? '￿2' : ivSpotLabel(k).toLowerCase(); }
+function ivSpotKeys() { const n = {}; ivAll().forEach(i => { if (!i.drop) { const k = ivSpotKey(i); n[k] = (n[k] || 0) + 1; } }); return Object.keys(n).sort((a, b) => ivSpotRank(a).localeCompare(ivSpotRank(b))).map(k => ({ k, n: n[k] })); }
+function ivSecOf(i) { if (ivDrops()) return ivGroupOf(i); const o = ivOrder(); return o === 'cat' ? ivGroupOf(i) : o === 'spot' ? ivSpotLabel(ivSpotKey(i)) : ''; }
+function ivNum(i) { const m = /(\d+)\s*$/.exec(i.assetId || ''); return m ? +m[1] : 0; }
 function ivSortFn() {
-  if (!ivDrops()) return (a, b) => (a.category || 'zzz').localeCompare(b.category || 'zzz') || a.name.localeCompare(b.name);
+  if (!ivDrops()) {
+    const o = ivOrder();
+    if (o === 'new') return (a, b) => ivNum(b) - ivNum(a);
+    if (o === 'az') return (a, b) => a.name.localeCompare(b.name);
+    if (o === 'spot') return (a, b) => ivSpotRank(ivSpotKey(a)).localeCompare(ivSpotRank(ivSpotKey(b))) || a.name.localeCompare(b.name);
+    return (a, b) => (a.category || 'zzz').localeCompare(b.category || 'zzz') || a.name.localeCompare(b.name);
+  }
   return (a, b) => ivDropNum(a) - ivDropNum(b) || a.name.localeCompare(b.name);   // drop number order: 1, 2, 3…
 }
 function ivDset() { return iv.dset || { kinds: ['Full drop', 'Short', 'Split', 'Tab', 'Border', 'Scrim', 'Legs', 'Other'], cats: ['Exterior', 'Interior', 'Solid color', 'Abstract', 'Printed'], rack: { rows: 10, bays: 12, rowNames: {}, bayNames: {}, photos: {} }, imported: false }; }
@@ -16165,7 +16195,7 @@ function ivNormItem(r, idx) {
     rental: String(r.rental || ''), replacement: String(r.replacement || ''), notes: String(r.notes || ''),
     lastDate: String(r.lastDate || ''), lastShow: String(r.lastShow || ''),
     photoRaw: String(r.photo || ''), photo: driveThumb(String(r.photo || '')),
-    notForRent: !!r.notForRent,
+    notForRent: !!r.notForRent, description: String(r.description || ''),
     loans: Array.isArray(r.loans) ? r.loans.map(l => ({ loanId: String(l.loanId || ''), qty: +l.qty || 1, who: String(l.who || ''), type: String(l.type || ''),
       dueBack: (() => { const d = ivDate(l.dueBack); return d ? ivISO(d) : String(l.dueBack || ''); })(), outOn: String(l.outOn || ''), staff: String(l.staff || ''), note: String(l.note || '') })).filter(l => l.loanId) : [],
     drop: !!r.drop, shows: String(r.shows || ''), dropNo: String(r.dropNo || ''), size: String(r.size || ''), kind: String(r.kind || ''), cats: String(r.cats || ''),
@@ -16337,6 +16367,7 @@ function ivFiltered() {
     if (iv.status === 'out' && !ivIsOut(i)) return false;
     if (iv.status === 'late' && !ivIsLate(i)) return false;
     if (iv.cat && ivGroupOf(i) !== iv.cat) return false;
+    if (iv.spot && !i.drop && ivSpotKey(i) !== iv.spot) return false;
     if (iv.dcat && i.drop && !ivCatList(i).includes(iv.dcat)) return false;
     if (iv.need && i.drop && !ivNeeds(i, iv.need)) return false;
     if (q && ![i.name, i.assetId, i.tagId, i.location, i.currentShow, i.category, i.subcategory, i.notes, i.kind, i.cats, i.size, i.dropNo, i.shows].some(f => String(f || '').toLowerCase().includes(q))) return false;
@@ -16377,8 +16408,10 @@ function ivRender() {
     </div>${notes}
     <div class="iv-findbar">
       <label class="iv-search">${IV_ICON.search}<input id="iv-q" aria-label="Search inventory" placeholder="Search name, tag, spot, show…" value="${ivE(iv.q)}" oninput="ivSearch(this.value)" autocomplete="off"></label>
-      <div class="iv-chips iv-phone-only">
+      <div class="iv-chips iv-phone-only${ivDrops() ? '' : ' wrap'}">
         ${ivDrops() ? '' : `${chip('all', 'All', ivAll().length)}${chip('in', 'In', ivAll().length - out.length)}${chip('out', 'Out', out.length)}${late.length ? chip('late', 'Late', late.length, ' late') : ''}`}
+        ${ivDrops() ? '' : `<select class="iv-chip${iv.spot ? ' on' : ''}" aria-label="Spot" onchange="iv.spot=this.value;ivRender()"><option value="">Spot</option>${ivSpotKeys().map(o => `<option value="${ivE(o.k)}"${iv.spot === o.k ? ' selected' : ''}>${ivE(ivSpotLabel(o.k))} (${o.n})</option>`).join('')}</select>
+        <select class="iv-chip" aria-label="Order" onchange="ivViewSet('order',this.value)">${Object.keys(IV_ORDERS).map(k => `<option value="${k}"${ivOrder() === k ? ' selected' : ''}>${IV_ORDERS[k]}</option>`).join('')}</select>`}
         <select class="iv-chip${iv.cat ? ' on' : ''}" aria-label="${ivDrops() ? 'Kind' : 'Category'}" onchange="ivSetCat(this.value)"><option value="">${ivDrops() ? 'Kind' : 'Category'}</option>${cats.map(c => `<option${c === iv.cat ? ' selected' : ''}>${ivE(c)}</option>`).join('')}</select>
         ${ivDrops() ? `<select class="iv-chip${iv.need ? ' on' : ''}" aria-label="Needs attention" onchange="iv.need=this.value;ivRender()"><option value="">Needs…</option>${Object.keys(IV_NEEDS).map(k => `<option value="${k}"${iv.need === k ? ' selected' : ''}>${IV_NEEDS[k]} (${ivAll().filter(i => ivNeeds(i, k)).length})</option>`).join('')}</select>
         <button class="iv-chip${iv.multi ? ' on' : ''}" onclick="${iv.multi ? 'ivMultiOff()' : 'ivMultiOn()'}">${iv.multi ? 'Done' : 'Select'}</button>` : ''}
@@ -16403,17 +16436,20 @@ function ivPhoneBody(list, out, late) {
   const card = out.length ? `<button class="iv-outcard" onclick="ivOpen({v:'outnow'})"><div><b>${out.length} out right now</b><span class="s">${gtxt}${late.length ? ` · <span style="color:var(--iv-late);font-weight:600">${late.length} past due</span>` : ''}</span></div><span class="go">Check in ›</span></button>` : '';
   if (ivDrops()) return list.length ? `<div class="iv-list">${list.map(ivRowHTML).join('')}</div>` : `<div class="iv-empty">${ivAll().length ? 'Nothing matches.' : ivDropsEmpty()}</div>`;
   if (!list.length) return card + `<div class="iv-empty">${ivAll().length ? 'Nothing matches.' : (ivDrops() ? ivDropsEmpty() : 'No items yet. Tap + to add the first one.')}</div>`;
-  let html = '', cat = null;
-  list.forEach(i => {
-    const c = ivGroupOf(i);
-    if (c !== cat) { cat = c; html += `<div class="iv-sec">${ivE(c)} · ${list.filter(x => ivGroupOf(x) === c).length}</div>`; }
-    html += ivRowHTML(i);
-  });
-  return card + `<div class="iv-list">${html}</div>`;
+  return card + `<div class="iv-list">${ivSectioned(list)}</div>`;
 }
 
+// Rows with a header each time the group changes (category or spot); no headers for A–Z / newest.
+function ivSectioned(list) {
+  let html = '', cur = null;
+  const n = {}; list.forEach(x => { const c = ivSecOf(x); n[c] = (n[c] || 0) + 1; });
+  list.forEach(i => { const c = ivSecOf(i); if (c && c !== cur) { cur = c; html += `<div class="iv-sec">${ivE(c)} · ${n[c]}</div>`; } html += ivRowHTML(i); });
+  return html;
+}
 function ivRowHTML(i) {
   const s = ivStatusLine(i), on = iv.sel.has(i.assetId);
+  // Grouped by spot, the header already names it: the row shows just the shelf or area.
+  if (!i.drop && !ivIsOut(i) && ivOrder() === 'spot') { const m = whFind(i.location); if (m) s.text = m.sec ? m.sec.name : ''; }
   return `<div class="iv-row${on ? ' sel' : ''}" onclick="ivItemClick(${ivJ(i.assetId)})">
     ${ivShowCb(i) ? `<button class="iv-cb${on ? ' on' : ''}" aria-label="${on ? 'Unselect' : 'Select'} ${ivE(i.name)}" onclick="event.stopPropagation();ivToggleSel(${ivJ(i.assetId)})"><i>${on ? IV_ICON.check : ''}</i></button>` : ''}
     ${ivPhoto(i)}
@@ -16427,6 +16463,7 @@ function ivDeskBody(list, out, late, cats) {
   const catBtn = c => `<button class="iv-sideitem${iv.cat === c ? ' on' : ''}" onclick="ivSetCat(${ivJ(iv.cat === c ? '' : c)})">${ivE(c)} <small>${ivAll().filter(i => ivGroupOf(i) === c).length}</small></button>`;
   const sideHTML = `<div class="iv-side">${ivDrops() ? `${side('all', 'All drops', ivAll().length)}<h4 style="padding-top:16px">NEEDS ATTENTION</h4>${ivNeedBtns()}` : `<h4>STATUS</h4>${side('all', 'All', ivAll().length)}${side('in', 'In storage', ivAll().filter(ivHasIn).length)}${side('out', 'Out', out.length)}${side('late', 'Past due', late.length, ' style="color:var(--iv-late)"')}`}
     <h4 style="padding-top:16px">${ivDrops() ? 'KIND' : 'CATEGORY'}</h4>${cats.map(catBtn).join('')}
+    ${ivDrops() ? '' : `<h4 style="padding-top:16px">SPOT</h4>${ivSpotKeys().map(o => `<button class="iv-sideitem${iv.spot === o.k ? ' on' : ''}${o.k.startsWith('__') ? ' dim' : ''}" onclick="iv.spot=${ivJ(iv.spot === o.k ? '' : o.k)};ivRender()"><span class="iv-sidelbl">${ivE(ivSpotLabel(o.k))}</span> <small>${o.n}</small></button>`).join('')}`}
     ${ivDrops() ? `<h4 style="padding-top:16px">CATEGORY</h4>${ivDcats().filter(c => ivAll().some(i => ivCatList(i).includes(c))).map(c => `<button class="iv-sideitem${iv.dcat === c ? ' on' : ''}" onclick="iv.dcat=${ivJ(iv.dcat === c ? '' : c)};ivRender()">${ivE(c)} <small>${ivAll().filter(i => ivCatList(i).includes(c)).length}</small></button>`).join('')}` : ''}</div>`;
   const cards = list.length ? `<div class="iv-grid">${list.map(i => {
     const s = ivStatusLine(i), on = iv.sel.has(i.assetId);
@@ -16449,7 +16486,12 @@ function ivDeskBody(list, out, late, cats) {
   }
   const it = iv.detail && ivItem(iv.detail);
   const pane = `<div class="iv-pane">${it ? ivItemHTML(it, true) : '<div class="iv-empty">Pick an item to see it here.</div>'}</div>`;
-  return `<div class="iv-body">${sideHTML}<div>${cards}</div>${pane}</div>`;
+  const pv = ivPView();
+  const bar = `<div class="iv-dbar"><span class="iv-hint" style="margin:0"><b>${list.length}</b> shown${iv.spot ? ' · in ' + ivE(ivSpotLabel(iv.spot)) + ` <button class="iv-btn ghost sm" onclick="iv.spot='';ivRender()">Clear</button>` : ''}</span><span style="flex:1"></span>
+    <select class="iv-chip" aria-label="Order" onchange="ivViewSet('order',this.value)">${Object.keys(IV_ORDERS).map(k => `<option value="${k}"${ivOrder() === k ? ' selected' : ''}>${IV_ORDERS[k]}</option>`).join('')}</select>
+    <button class="iv-chip${pv === 'grid' ? ' on' : ''}" onclick="ivViewSet('pview','grid')">Grid</button><button class="iv-chip${pv === 'list' ? ' on' : ''}" onclick="ivViewSet('pview','list')">List</button></div>`;
+  const mid = pv === 'list' && list.length ? `<div class="iv-list iv-dlist">${ivSectioned(list)}</div>` : cards;
+  return `<div class="iv-body">${sideHTML}<div>${bar}${mid}</div>${pane}</div>`;
 }
 
 function ivDropPrefs() { try { return Object.assign({ side: true, view: 's' }, JSON.parse(localStorage.getItem('mmt_drops_prefs') || '{}')); } catch (e) { return { side: true, view: 's' }; } }
@@ -16596,7 +16638,7 @@ function ivItemHTML(i, inPane) {
         <div class="iv-hint" style="margin-top:2px">${l.dueBack ? (ll > 0 ? '<span class="iv-warn">Was due ' + ivFmt(l.dueBack) + ' · ' + ll + ' day' + (ll === 1 ? '' : 's') + ' late</span>' : 'Back by ' + ivFmt(l.dueBack)) : 'No due date'}${l.type ? ' · ' + ivE(l.type) : ''}</div></div>
         <button class="iv-cin" onclick="ivOpenCheckIn([${ivJ(i.assetId)}], { loanId: ${ivJ(l.loanId)} })">In</button></div>`; }).join('')}</div>` : '';
   return `
-    <div class="iv-hero">${big ? `<img src="${ivE(big)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px">${IV_ICON.photo}No photo yet</div>`}
+    <div class="iv-hero${big ? '' : ' none'}">${big ? `<img src="${ivE(big)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<button class="iv-btn sm" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.photo} Add a photo</button>`}
       ${inPane ? '' : `<button class="iv-ib l" aria-label="Back to inventory" onclick="ivClose()">${IV_ICON.back}</button>`}
       <button class="iv-ib r" aria-label="Edit item" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.edit}</button></div>
     ${ivPhBar(i)}
@@ -16612,7 +16654,9 @@ function ivItemHTML(i, inPane) {
         <div><div class="iv-k">LAST USED</div><div class="iv-v">${ivE([i.lastShow, i.lastDate ? ivFmt(i.lastDate) : ''].filter(Boolean).join(' · ') || '—')}</div></div>
         <div><div class="iv-k">RENTAL VALUE</div><div class="iv-v">${i.rental ? '$' + ivE(i.rental.replace(/^\$/, '')) : '—'}</div></div>
         <div><div class="iv-k">REPLACEMENT</div><div class="iv-v">${i.replacement ? '$' + ivE(i.replacement.replace(/^\$/, '')) : '—'}</div></div>
+        ${!i.drop && i.size ? `<div><div class="iv-k">SIZE</div><div class="iv-v">${ivE(i.size)}</div></div>` : ''}
       </div>
+      ${!i.drop && i.description ? `<div style="margin-top:14px"><div class="iv-k">FOR RENTERS</div><div class="iv-v">${ivE(i.description)}</div></div>` : ''}
       ${i.notes ? `<div style="margin-top:14px"><div class="iv-k">NOTES</div><div class="iv-v" style="color:var(--text-muted)">${ivE(i.notes)}</div></div>` : ''}
       ${ivGalleryHTML(i)}
       ${i.drop ? ivShowsHTML(i) : `<div style="margin-top:16px"><div class="iv-k">HISTORY</div>${histHTML}</div>`}
@@ -17072,7 +17116,7 @@ async function ivSubmitCheckOut() {
 function ivOpenAdd(keep) {
   if (ivDrops()) return ivOpenDropForm(null, keep);
   const prev = keep && iv.form;
-  iv.form = { mode: 'add', photos: [], photosBase: [], name: '', category: prev ? prev.category : '', subcategory: prev ? prev.subcategory : '', location: prev ? prev.location : '', quantity: '1', rental: '', replacement: '', notes: '', file: null, preview: '', photo: '', more: false,
+  iv.form = { mode: 'add', photos: [], photosBase: [], name: '', category: prev ? prev.category : '', subcategory: prev ? prev.subcategory : '', location: prev ? prev.location : '', quantity: '1', rental: '', replacement: '', notes: '', size: '', description: '', file: null, preview: '', photo: '', more: false,
     notForRent: prev ? !!prev.notForRent : false, reqId: ivReq('add') };
   if (prev) { iv.stack = iv.stack.filter(s => s.v !== 'edit'); }
   ivOpen({ v: 'edit' });
@@ -17080,7 +17124,7 @@ function ivOpenAdd(keep) {
 function ivOpenEdit(id) {
   const i = ivItem(id); if (!i) return;
   if (i.drop) return ivOpenDropForm(i);
-  const base = { name: i.name, category: i.category, subcategory: i.subcategory, location: i.location, quantity: i.quantity, rental: i.rental, replacement: i.replacement, notes: i.notes, photo: i.photoRaw, notForRent: i.notForRent ? 'Yes' : '' };
+  const base = { name: i.name, category: i.category, subcategory: i.subcategory, location: i.location, quantity: i.quantity, rental: i.rental, replacement: i.replacement, notes: i.notes, photo: i.photoRaw, notForRent: i.notForRent ? 'Yes' : '', size: i.size || '', description: i.description || '' };
   const ph = (i.photos || []).map(p => ({ url: p.url, note: p.note }));
   iv.form = { mode: 'edit', assetId: i.assetId, tagId: i.tagId, ...base, notForRent: !!i.notForRent, base, photos: ph.map(p => ({ ...p })), photosBase: ph, more: true };
   ivOpen({ v: 'edit' });
@@ -17118,6 +17162,8 @@ function ivFormHTML() {
     ${ivScriptNo() >= 8 ? `<span class="iv-fl">RENTING</span>
     <div class="iv-wrap"><button class="iv-pick${!f.notForRent ? ' on' : ''}" onclick="iv.form.notForRent=false;ivRenderOv()">For rent</button><button class="iv-pick${f.notForRent ? ' on' : ''}" onclick="iv.form.notForRent=true;ivRenderOv()">Not for rent</button></div>
     <div class="iv-hint">${f.notForRent ? 'Kept off the public catalogue. Shows and staff can still check it out.' : 'Shows on the public catalogue for renters.'}</div>` : ''}
+    ${ivScriptNo() >= 10 ? `${inp('size', 'SIZE (RENTERS SEE IT)', 'e.g. 6\' W × 3\' D × 2\'6" H')}
+    <label class="iv-fl" for="iv-f-description">DESCRIPTION FOR RENTERS</label><textarea id="iv-f-description" class="iv-in" rows="2" placeholder="Material, color, period, what it's good for. Notes below stay staff-only." oninput="ivF('description', this.value)">${ivE(f.description || '')}</textarea>` : ''}
     ${inp('location', 'STORED AT', 'Pick on the map, or type it', ' list="iv-locs"')}
     <datalist id="iv-locs">${locs.map(s => `<option value="${ivE(s)}">`).join('')}</datalist>
     <button type="button" class="iv-btn wh-pickbtn" id="iv-f-pick" onclick="whPickOpen()">${IV_ICON.pin}<span>${(() => { const m = whFind(f.location); return m ? 'On the map: ' + ivE(whText(m.spot, m.sec)) + ' · change' : f.location.trim() ? 'Not a spot on the map · pick one' : 'Pick on the warehouse map'; })()}</span></button>
@@ -17234,6 +17280,7 @@ async function ivSaveForm(another) {
   if (f.mode === 'add') {
     const body = { action: 'addAsset', name: f.name.trim(), category: f.category, subcategory: f.subcategory.trim(), location: f.location.trim(), quantity: f.quantity || 1, rentalValue: f.rental, replacementValue: f.replacement, notes: f.notes.trim(), photoUrl: photo, reqId: f.reqId };
     if (f.notForRent) body.notForRent = true;
+    if (ivScriptNo() >= 10) { body.size = String(f.size || '').trim(); body.description = String(f.description || '').trim(); }
     await ivRun(btnId, 'Saving…', body, res => {
       if (res.item) ivMergeItems([res.item]);
       if (needList) ivSavePhotos(res.assetId, photos, photo ? [{ url: photo, note: '' }] : []);
@@ -17244,7 +17291,7 @@ async function ivSaveForm(another) {
       ivRender();
     });
   } else {
-    const fields = {}, keys = ['name', 'category', 'subcategory', 'location', 'quantity', 'rental', 'replacement', 'notes'];
+    const fields = {}, keys = ['name', 'category', 'subcategory', 'location', 'quantity', 'rental', 'replacement', 'notes'].concat(ivScriptNo() >= 10 ? ['size', 'description'] : []);
     keys.forEach(k => { const v = String(f[k] || '').trim(); if (v !== String(f.base[k] || '').trim()) fields[k] = v; });
     const nfr = f.notForRent ? 'Yes' : '';
     if (ivScriptNo() >= 8 && nfr !== (f.base.notForRent || '')) fields.notForRent = nfr;
@@ -26553,11 +26600,11 @@ function whDrawPanel() {
   const b = ix.by[s.id] || { all: [], sec: {}, whole: [] };
   let h = '<div class="wh-ph"><div class="wh-pt"><span class="wh-kind ' + whKind(s) + '">' + esc(whKindName(s)) + '</span><h3>' + esc(s.name) + '</h3></div>' + (whPortrait() ? '<button class="sm-btn sm" onclick="whBackToMap()">↑ Map</button>' : '') + '<button class="sm-btn sm" onclick="whTap(' + ivJ(s.id) + ')">Close</button></div>' +
     (s.note ? '<div class="wh-sub">' + esc(s.note) + '</div>' : '') +
-    '<div class="wh-sub">' + b.all.length + ' piece' + (b.all.length === 1 ? '' : 's') + ' here</div>';
+    '<div class="wh-sub wh-cnt"><span>' + b.all.length + ' piece' + (b.all.length === 1 ? '' : 's') + ' here</span><button class="sm-btn sm" onclick="whAddHere(' + ivJ(s.id) + ',\'\')">+ Add a piece here</button></div>';
   const drawn = whShelfHTML(s, { tap: 'whSecTap', active: _whSec, counts: b.sec }) || whRoomHTML(s, { tap: 'whSecTap', active: _whSec, counts: b.sec });
   if (drawn) {
     const x = (s.secs || []).find(y => y.id === _whSec && (y.g || y.p)), l = x ? (b.sec[x.id] || []) : [];
-    h += drawn + (x ? '<div class="wh-secbox"><div class="wh-ph"><b>' + esc(x.name) + '</b><button class="sm-btn sm" onclick="whSecTap(' + ivJ(s.id) + ',' + ivJ(x.id) + ')">Close</button></div>' + (x.note ? '<div class="wh-sub">' + esc(x.note) + '</div>' : '') +
+    h += drawn + (x ? '<div class="wh-secbox"><div class="wh-ph"><b>' + esc(x.name) + '</b><button class="sm-btn sm" onclick="whAddHere(' + ivJ(s.id) + ',' + ivJ(x.id) + ')">+ Add here</button><button class="sm-btn sm" onclick="whSecTap(' + ivJ(s.id) + ',' + ivJ(x.id) + ')">Close</button></div>' + (x.note ? '<div class="wh-sub">' + esc(x.note) + '</div>' : '') +
         (l.length ? l.map(whPieceRow).join('') : '<div class="sm-empty" style="padding:6px 0">Nothing here yet.</div>') + '</div>'
       : '<div class="wh-sub" style="margin-top:8px">' + ((s.secs || []).some(y => y.g) ? 'Tap a shelf to see the pieces on it.' : 'Tap an area to see the pieces in it.') + '</div>');
     const rest = (s.secs || []).filter(y => !y.g && !y.p);
@@ -26683,6 +26730,13 @@ function whZoom(d) {
 function whSideBySide() { const r = document.querySelector('.wh-layout'); return !!r && getComputedStyle(r).display === 'grid'; }
 function whShowPanel() { if (whSideBySide()) return; const p = document.getElementById('sm-panel'); if (!p) return; const r = p.getBoundingClientRect(); if (r.top > window.innerHeight - 120 || r.bottom < 0) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function whBackToMap() { const p = document.getElementById('wh-plan'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+// From a spot (or one shelf of it) on the map: the add form, with Stored at filled in.
+function whAddHere(id, xid) {
+  const s = whSpot(id); if (!s) return;
+  const x = xid ? (s.secs || []).find(y => y.id === xid) : null;
+  switchTab('inventory');
+  setTimeout(() => { if (typeof ivDrops === 'function' && ivDrops()) return; ivCloseAll(); ivOpenAdd(); iv.form.location = whText(s, x); ivRenderOv(); const n = document.getElementById('iv-f-name'); if (n) n.focus(); }, 0);
+}
 function whSecTap(id, xid) { _whSec = _whSec === xid ? '' : xid; whDrawPanel(); }
 function whTap(id) {
   if (_whPlace) return;
