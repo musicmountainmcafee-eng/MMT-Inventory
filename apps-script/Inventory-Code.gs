@@ -28,7 +28,7 @@
  */
 const SHEET_ID  = '1ZC6eyjym1wLtPNG9G_rNFP_Txke1-VJtt7mrPsL0WOA';
 const WRITES_ON = true;   // saving is on (switched on 10.16)
-const VERSION   = 'inv-8';   // inv-N: self-update only moves to a higher N
+const VERSION   = 'inv-9';   // inv-N: self-update only moves to a higher N
 // The dashboard PIN. Change it here and in the dashboard together.
 const STAFF_KEY = '1483';
 
@@ -73,6 +73,7 @@ const DROP_COLS = {
   rental: ['Rental Value'], replacement: ['Replacement Value'], notes: ['Notes'],
   lastDate: ['Last Used Date', 'Laat Used Date'], lastShow: ['Last Used Show'],
   shows: ['Shows', 'Used In', 'Shows Used In'],
+  notForRent: ['Not For Rent'],
 };
 const LOG_COLS = {
   when:      ['Timestamp'],
@@ -183,17 +184,27 @@ function catalogSettings(ss) {
 }
 
 // The public get what a renter may see; staff get everything.
+// inv-9: drops too, in their own list (a drop marked Not For Rent, or removed, stays out).
 function catalog(ss, staff) {
   const settings = catalogSettings(ss);
-  const items = readItems(ss).filter(it => !it.drop && (staff || !it.notForRent)).map(it => {
+  const all = readItems(ss).filter(it => !isRemoved(it) && (staff || !it.notForRent));
+  const pubPhotos = it => it.photos ? it.photos.map(p => ({ url: p.url })) : undefined;   // photo notes are for staff only
+  const items = all.filter(it => !it.drop).map(it => {
     if (staff) return it;
     const pub = { assetId: it.assetId, tagId: it.tagId, name: it.name, quantity: it.quantity, photo: it.photo,
       category: it.category, subcategory: it.subcategory };   // availability is for staff only
-    if (it.photos) pub.photos = it.photos.map(p => ({ url: p.url }));   // photo notes are for staff only
+    if (it.photos) pub.photos = pubPhotos(it);
     if (settings.showRental) pub.rental = it.rental;
     return pub;
   });
-  return { success: true, staff, settings, items };
+  const drops = all.filter(it => it.drop).map(it => {
+    if (staff) return it;
+    const pub = { assetId: it.assetId, dropNo: it.dropNo, name: it.name, photo: it.photo, size: it.size, kind: it.kind, cats: it.cats, shows: it.shows };
+    if (it.photos) pub.photos = pubPhotos(it);
+    if (settings.showRental) pub.rental = it.rental;
+    return pub;
+  });
+  return { success: true, staff, settings, items, drops };
 }
 
 function catalogSet(d) {
@@ -575,6 +586,7 @@ function rowToItem(ss, r, c, rowNum) {
     status: str(g('status')).toUpperCase() || 'IN', dueBack: dayStr(ss, g('dueBack')), type: str(g('type')),
     currentShow: str(g('currentShow')), rental: str(g('rental')), replacement: str(g('replacement')),
     notes: str(g('notes')), lastDate: dayStr(ss, g('lastDate')), lastShow: str(g('lastShow')), shows: str(g('shows')),
+    notForRent: isYes(g('notForRent')),
   };
   return {
     row: rowNum,
