@@ -30,6 +30,11 @@
   .mast h1 { font-family: var(--display); font-weight: 800; font-size: clamp(40px, 8vw, 76px); line-height: .9; letter-spacing: .01em; }
   .mast p { color: var(--muted); font-size: 17px; max-width: 46ch; margin-top: 8px; }
   .mast .t { flex: 1 1 320px; min-width: 0; }
+  .mast .mail { margin-top: 6px; font-size: 16px; }
+  .mast .mail a, .rent a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+  .rent { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+  .rent .btn { display: flex; align-items: center; justify-content: center; text-decoration: none; height: 48px; font-size: 16px; }
+  .rent small { color: var(--muted); font-size: 13px; }
   #staff-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
   /* Tabs: the glow-tape strip marks the one you're on. */
@@ -137,7 +142,8 @@
   <header class="mast">
     <div class="t">
       <h1>MMT Warehouse</h1>
-      <p>Set pieces and drops you can rent for your show. Tap anything to see photos and details.</p>
+      <p>Set pieces and drops you can rent for your show. Tap anything to see photos and details, then email us to rent it.</p>
+      <p class="mail"><a id="mail-top" href="#">Email us about renting</a></p>
     </div>
     <div id="staff-box"></div>
   </header>
@@ -180,6 +186,7 @@
 const INV_URL = 'https://script.google.com/macros/s/AKfycbwtpTZGYMn_5JdVuBC37xfW5A6Dlu7hXvihbZfuB0U3AY4VPHf-EV1TCnVgz1rSKtijsA/exec';
 const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRupSW2TcKEhcXbsDg5FRWaQgRzjkgDKvRFduvVwpdwCsMers-HJRwK4lK1AmAH4qO74ZBrmvJzOO25/pub?gid=0&single=true&output=csv';
 const REFRESH_MS = 60000;
+const RENT_EMAIL = 'musicmountainmcafee@gmail.com';   // where renters write; change it here
 
 let pieces = [], drops = null, staff = false, settings = { showRental: false }, loadedAt = 0, source = '';
 let tab = /drops/.test(location.hash) ? 'drops' : 'pieces', chip = '';
@@ -370,11 +377,17 @@ function openDetail(k) {
     <div class="pnote" id="d-pnote"></div>
     <div class="sb"><h2 id="d-name">${esc(i.name)}</h2>
       <dl class="facts">${facts}${priced(i) ? f('Rental', money(i.rental) + ' a week') : ''}${st}</dl>
+      <div class="rent"><a class="btn pri" href="${esc(mailto(i, d))}">Email about renting this</a><small>Opens your email with this ${d ? 'drop' : 'piece'} filled in. Or write to <a href="mailto:${esc(RENT_EMAIL)}">${esc(RENT_EMAIL)}</a>.</small></div>
       ${staff && i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}</div>`;
   showPhoto(0);
   document.getElementById('detail').classList.add('open');
   document.body.style.overflow = 'hidden';
   setTimeout(() => { const x = document.querySelector('#d-hero .x'); if (x) x.focus(); }, 30);
+}
+function mailto(i, d) {
+  const what = d ? 'Drop ' + (i.dropNo ? '#' + i.dropNo + ' ' : '') + i.name : i.name + (i.tagId ? ' (' + i.tagId + ')' : '');
+  const body = 'Hi! I\'d like to ask about renting:\n\n' + what + '\n\nOur show and dates:\n\nOur theater / school:\n';
+  return 'mailto:' + RENT_EMAIL + '?subject=' + encodeURIComponent('Rental: ' + what) + '&body=' + encodeURIComponent(body);
 }
 function showPhoto(n) {
   const p = dPhotos[n];
@@ -392,6 +405,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
+document.getElementById('mail-top').href = 'mailto:' + RENT_EMAIL + '?subject=' + encodeURIComponent('Renting from MMT Warehouse');
 paintStaff(); paintTabs();
 loadData();
 </script>
