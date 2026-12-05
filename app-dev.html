@@ -7916,7 +7916,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.04 v9 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.04 v10 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -16515,7 +16515,7 @@ function ivBig(raw) {
 // The Set Pieces tab and the Drops tab are the same screens over different items.
 // The inventory script this page expects. From inv-7 on, the script updates
 // itself from GitHub when asked; older ones need one last paste.
-const IV_SCRIPT_WANT = 8;
+const IV_SCRIPT_WANT = 10;   // inv-10: Size and Description for renters
 function ivScriptNo() { const m = /inv-(\d+)/.exec(iv.version || ''); return m ? +m[1] : 0; }
 function ivScriptNote() {
   if (!iv.loaded || iv.src !== 'api' || !iv.version || ivScriptNo() >= IV_SCRIPT_WANT) return '';
@@ -16619,7 +16619,7 @@ function ivNormItem(r, idx) {
     rental: String(r.rental || ''), replacement: String(r.replacement || ''), notes: String(r.notes || ''),
     lastDate: String(r.lastDate || ''), lastShow: String(r.lastShow || ''),
     photoRaw: String(r.photo || ''), photo: driveThumb(String(r.photo || '')),
-    notForRent: !!r.notForRent,
+    notForRent: !!r.notForRent, description: String(r.description || ''),
     loans: Array.isArray(r.loans) ? r.loans.map(l => ({ loanId: String(l.loanId || ''), qty: +l.qty || 1, who: String(l.who || ''), type: String(l.type || ''),
       dueBack: (() => { const d = ivDate(l.dueBack); return d ? ivISO(d) : String(l.dueBack || ''); })(), outOn: String(l.outOn || ''), staff: String(l.staff || ''), note: String(l.note || '') })).filter(l => l.loanId) : [],
     drop: !!r.drop, shows: String(r.shows || ''), dropNo: String(r.dropNo || ''), size: String(r.size || ''), kind: String(r.kind || ''), cats: String(r.cats || ''),
@@ -17078,7 +17078,9 @@ function ivItemHTML(i, inPane) {
         <div><div class="iv-k">LAST USED</div><div class="iv-v">${ivE([i.lastShow, i.lastDate ? ivFmt(i.lastDate) : ''].filter(Boolean).join(' · ') || '—')}</div></div>
         <div><div class="iv-k">RENTAL VALUE</div><div class="iv-v">${i.rental ? '$' + ivE(i.rental.replace(/^\$/, '')) : '—'}</div></div>
         <div><div class="iv-k">REPLACEMENT</div><div class="iv-v">${i.replacement ? '$' + ivE(i.replacement.replace(/^\$/, '')) : '—'}</div></div>
+        ${!i.drop && i.size ? `<div><div class="iv-k">SIZE</div><div class="iv-v">${ivE(i.size)}</div></div>` : ''}
       </div>
+      ${!i.drop && i.description ? `<div style="margin-top:14px"><div class="iv-k">FOR RENTERS</div><div class="iv-v">${ivE(i.description)}</div></div>` : ''}
       ${i.notes ? `<div style="margin-top:14px"><div class="iv-k">NOTES</div><div class="iv-v" style="color:var(--text-muted)">${ivE(i.notes)}</div></div>` : ''}
       ${ivGalleryHTML(i)}
       ${i.drop ? ivShowsHTML(i) : `<div style="margin-top:16px"><div class="iv-k">HISTORY</div>${histHTML}</div>`}
@@ -17538,7 +17540,7 @@ async function ivSubmitCheckOut() {
 function ivOpenAdd(keep) {
   if (ivDrops()) return ivOpenDropForm(null, keep);
   const prev = keep && iv.form;
-  iv.form = { mode: 'add', photos: [], photosBase: [], name: '', category: prev ? prev.category : '', subcategory: prev ? prev.subcategory : '', location: prev ? prev.location : '', quantity: '1', rental: '', replacement: '', notes: '', file: null, preview: '', photo: '', more: false,
+  iv.form = { mode: 'add', photos: [], photosBase: [], name: '', category: prev ? prev.category : '', subcategory: prev ? prev.subcategory : '', location: prev ? prev.location : '', quantity: '1', rental: '', replacement: '', notes: '', size: '', description: '', file: null, preview: '', photo: '', more: false,
     notForRent: prev ? !!prev.notForRent : false, reqId: ivReq('add') };
   if (prev) { iv.stack = iv.stack.filter(s => s.v !== 'edit'); }
   ivOpen({ v: 'edit' });
@@ -17546,7 +17548,7 @@ function ivOpenAdd(keep) {
 function ivOpenEdit(id) {
   const i = ivItem(id); if (!i) return;
   if (i.drop) return ivOpenDropForm(i);
-  const base = { name: i.name, category: i.category, subcategory: i.subcategory, location: i.location, quantity: i.quantity, rental: i.rental, replacement: i.replacement, notes: i.notes, photo: i.photoRaw, notForRent: i.notForRent ? 'Yes' : '' };
+  const base = { name: i.name, category: i.category, subcategory: i.subcategory, location: i.location, quantity: i.quantity, rental: i.rental, replacement: i.replacement, notes: i.notes, photo: i.photoRaw, notForRent: i.notForRent ? 'Yes' : '', size: i.size || '', description: i.description || '' };
   const ph = (i.photos || []).map(p => ({ url: p.url, note: p.note }));
   iv.form = { mode: 'edit', assetId: i.assetId, tagId: i.tagId, ...base, notForRent: !!i.notForRent, base, photos: ph.map(p => ({ ...p })), photosBase: ph, more: true };
   ivOpen({ v: 'edit' });
@@ -17584,6 +17586,8 @@ function ivFormHTML() {
     ${ivScriptNo() >= 8 ? `<span class="iv-fl">RENTING</span>
     <div class="iv-wrap"><button class="iv-pick${!f.notForRent ? ' on' : ''}" onclick="iv.form.notForRent=false;ivRenderOv()">For rent</button><button class="iv-pick${f.notForRent ? ' on' : ''}" onclick="iv.form.notForRent=true;ivRenderOv()">Not for rent</button></div>
     <div class="iv-hint">${f.notForRent ? 'Kept off the public catalogue. Shows and staff can still check it out.' : 'Shows on the public catalogue for renters.'}</div>` : ''}
+    ${ivScriptNo() >= 10 ? `${inp('size', 'SIZE (RENTERS SEE IT)', 'e.g. 6\' W × 3\' D × 2\'6" H')}
+    <label class="iv-fl" for="iv-f-description">DESCRIPTION FOR RENTERS</label><textarea id="iv-f-description" class="iv-in" rows="2" placeholder="Material, color, period, what it's good for. Notes below stay staff-only." oninput="ivF('description', this.value)">${ivE(f.description || '')}</textarea>` : ''}
     ${inp('location', 'STORED AT', 'Pick on the map, or type it', ' list="iv-locs"')}
     <datalist id="iv-locs">${locs.map(s => `<option value="${ivE(s)}">`).join('')}</datalist>
     <button type="button" class="iv-btn wh-pickbtn" id="iv-f-pick" onclick="whPickOpen()">${IV_ICON.pin}<span>${(() => { const m = whFind(f.location); return m ? 'On the map: ' + ivE(whText(m.spot, m.sec)) + ' · change' : f.location.trim() ? 'Not a spot on the map · pick one' : 'Pick on the warehouse map'; })()}</span></button>
@@ -17700,6 +17704,7 @@ async function ivSaveForm(another) {
   if (f.mode === 'add') {
     const body = { action: 'addAsset', name: f.name.trim(), category: f.category, subcategory: f.subcategory.trim(), location: f.location.trim(), quantity: f.quantity || 1, rentalValue: f.rental, replacementValue: f.replacement, notes: f.notes.trim(), photoUrl: photo, reqId: f.reqId };
     if (f.notForRent) body.notForRent = true;
+    if (ivScriptNo() >= 10) { body.size = String(f.size || '').trim(); body.description = String(f.description || '').trim(); }
     await ivRun(btnId, 'Saving…', body, res => {
       if (res.item) ivMergeItems([res.item]);
       if (needList) ivSavePhotos(res.assetId, photos, photo ? [{ url: photo, note: '' }] : []);
@@ -17710,7 +17715,7 @@ async function ivSaveForm(another) {
       ivRender();
     });
   } else {
-    const fields = {}, keys = ['name', 'category', 'subcategory', 'location', 'quantity', 'rental', 'replacement', 'notes'];
+    const fields = {}, keys = ['name', 'category', 'subcategory', 'location', 'quantity', 'rental', 'replacement', 'notes'].concat(ivScriptNo() >= 10 ? ['size', 'description'] : []);
     keys.forEach(k => { const v = String(f[k] || '').trim(); if (v !== String(f.base[k] || '').trim()) fields[k] = v; });
     const nfr = f.notForRent ? 'Yes' : '';
     if (ivScriptNo() >= 8 && nfr !== (f.base.notForRent || '')) fields.notForRent = nfr;

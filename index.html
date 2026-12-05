@@ -125,6 +125,8 @@
   .sb { padding: 16px 18px 22px; }
   .sb h2 { font-family: var(--display); font-size: 26px; line-height: 1.15; font-weight: 600; color: var(--mmt-purple); }
   .sb .sub { margin-top: 2px; }
+  .sub.sz { color: var(--ink); font-weight: 500; }
+  .desc { margin-top: 8px; font-size: 16px; line-height: 1.55; color: var(--ink); max-width: 60ch; white-space: pre-line; }
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 18px; margin-top: 16px; }
   .facts dt { font-size: 13px; color: var(--muted); }
   .facts dd { font-size: 16px; font-weight: 600; }
@@ -350,7 +352,7 @@ function render() {
     ? `<button class="chip${chip ? '' : ' on'}" onclick="setChip('')">All <small>${L.length}</small></button>` + keys.map(k => `<button class="chip${chip === k ? ' on' : ''}" onclick="setChip(${esc(JSON.stringify(k))})">${esc(k)} <small>${counts[k]}</small></button>`).join('') : '';
   const shown = L.filter(i => (!chip || chipKey(i) === chip) && (!ex || tab !== 'drops' || catsOf(i).includes(ex)) &&
       (!staff || !av || (String(i.status).toUpperCase() === 'OUT' ? 'OUT' : 'IN') === av) &&
-      (!q || [i.name, i.tagId, i.assetId, i.category, i.subcategory, i.kind, i.cats, i.size, i.shows, i.dropNo ? 'drop ' + i.dropNo : '', staff ? i.location : ''].some(f => String(f || '').toLowerCase().includes(q))))
+      (!q || [i.name, i.tagId, i.assetId, i.category, i.subcategory, i.description, i.kind, i.cats, i.size, i.shows, i.dropNo ? 'drop ' + i.dropNo : '', staff ? i.location : ''].some(f => String(f || '').toLowerCase().includes(q))))
     .sort((a, b) => tab === 'drops' ? ((parseFloat(a.dropNo) || 1e9) - (parseFloat(b.dropNo) || 1e9) || a.name.localeCompare(b.name)) : a.name.localeCompare(b.name));
   const what = tab === 'drops' ? 'drop' : 'set piece';
   document.getElementById('count').textContent = shown.length === L.length ? L.length + ' ' + what + (L.length === 1 ? '' : 's') : shown.length + ' of ' + L.length + ' ' + what + 's';
@@ -363,7 +365,7 @@ function render() {
     const k = L.indexOf(i), img = stub + (i.photo ? `<img src="${esc(thumb(i.photo, tab === 'drops' ? 640 : 480))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
     const head = tab === 'drops'
       ? `<div class="nm">${i.dropNo ? `<span class="tagno" aria-label="Drop ${esc(i.dropNo)}">${esc(i.dropNo)}</span>` : ''}<span>${esc(i.name)}</span></div><div class="sub">${esc(dropLine(i))}</div>`
-      : `<div class="nm"><span>${esc(i.name)}</span></div><div class="sub">${esc(pieceLine(i))}</div>`;
+      : `<div class="nm"><span>${esc(i.name)}</span></div><div class="sub">${esc(pieceLine(i))}</div>${i.size ? `<div class="sub sz">${esc(i.size)}</div>` : ''}`;
     return `<button class="card" onclick="openDetail(${k})"><div class="ph ${tint}">${img}</div><div class="cb">${head}
       <div class="foot">${tab !== 'drops' && +i.quantity > 1 ? `<span class="qty">Set of ${esc(i.quantity)}</span>` : ''}${priced(i) ? `<span class="price">${money(i.rental)} <small>a week</small></span>` : ''}${availChip(i)}${staff && i.location ? `<span class="loc">${esc(i.location)}</span>` : ''}</div></div></button>`;
   }).join('') + '</div>';
@@ -382,13 +384,13 @@ function openDetail(k) {
   const d = tab === 'drops';
   const facts = d
     ? f('Drop number', esc(i.dropNo)) + f('Size', esc(i.size)) + f('Kind', esc(i.kind)) + f('Category', esc(i.cats)) + f('Used in', esc(i.shows))
-    : f('Category', esc(i.category)) + f('Type', esc(i.subcategory)) + f('How many', esc(+i.quantity > 1 ? i.quantity : '')) + f('Tag', esc(i.tagId));
+    : f('Size', esc(i.size)) + f('Category', esc(i.category)) + f('Type', esc(i.subcategory)) + f('How many', esc(+i.quantity > 1 ? i.quantity : '')) + f('Tag', esc(i.tagId));
   const st = staff ? f('Stored at', esc(i.location)) + f('Now', String(i.status).toUpperCase() === 'OUT' ? 'Out' + (i.currentShow ? ' with ' + esc(i.currentShow) : '') + (i.dueBack ? ', back ' + esc(i.dueBack) : '') : 'In the warehouse') + f('Replacement value', money(i.replacement)) : '';
   document.getElementById('d-sheet').innerHTML = `
     <div class="hero${d ? ' wide' : ''}" id="d-hero"></div>
     <div class="thumbs" id="d-thumbs">${dPhotos.length > 1 ? dPhotos.map((p, n) => `<button aria-label="Photo ${n + 1}" onclick="showPhoto(${n})"><img src="${esc(thumb(p.url, 160))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('') : ''}</div>
     <div class="pnote" id="d-pnote"></div>
-    <div class="sb"><h2 id="d-name">${esc(i.name)}</h2>
+    <div class="sb"><h2 id="d-name">${esc(i.name)}</h2>${!d && i.description ? `<p class="desc">${esc(i.description)}</p>` : ''}
       <dl class="facts">${facts}${priced(i) ? f('Rental', money(i.rental) + ' a week') : ''}${st}</dl>
       <div class="rent"><a class="btn pri" href="${esc(mailto(i, d))}">Email about renting this</a><small>Opens your email with this ${d ? 'drop' : 'piece'} filled in. Or write to <a href="mailto:${esc(RENT_EMAIL)}">${esc(RENT_EMAIL)}</a>.</small></div>
       ${staff && i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}</div>`;
@@ -422,6 +424,6 @@ document.getElementById('mail-top').href = 'mailto:' + RENT_EMAIL + '?subject=' 
 paintStaff(); paintTabs();
 loadData();
 </script>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#8b95a1;z-index:999;pointer-events:none;background:#fff;padding:2px 6px;border-radius:4px;">12.04 v2</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#8b95a1;z-index:999;pointer-events:none;background:#fff;padding:2px 6px;border-radius:4px;">12.04 v3</div>
 </body>
 </html>

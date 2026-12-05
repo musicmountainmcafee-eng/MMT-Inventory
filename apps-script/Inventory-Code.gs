@@ -28,7 +28,7 @@
  */
 const SHEET_ID  = '1ZC6eyjym1wLtPNG9G_rNFP_Txke1-VJtt7mrPsL0WOA';
 const WRITES_ON = true;   // saving is on (switched on 10.16)
-const VERSION   = 'inv-9';   // inv-N: self-update only moves to a higher N
+const VERSION   = 'inv-10';   // inv-N: self-update only moves to a higher N
 // The dashboard PIN. Change it here and in the dashboard together.
 const STAFF_KEY = '1483';
 
@@ -57,6 +57,8 @@ const INV_COLS = {
   labelText:   ['Label Text'],
   subcatCode:  ['Subcat Code'],
   notForRent:  ['Not For Rent'],
+  size:        ['Size', 'Dimensions'],                         // inv-10: shown to renters
+  description: ['Description', 'Public Description'],          // inv-10: shown to renters (Notes stay staff-only)
 };
 // Item_Loans: one row per batch of a set that's out.
 const LOAN_HEAD = ['Loan ID', 'Asset ID', 'Name', 'How Many', 'Out To', 'Type', 'Due Back', 'Out On', 'Out By', 'Note'];
@@ -192,7 +194,7 @@ function catalog(ss, staff) {
   const items = all.filter(it => !it.drop).map(it => {
     if (staff) return it;
     const pub = { assetId: it.assetId, tagId: it.tagId, name: it.name, quantity: it.quantity, photo: it.photo,
-      category: it.category, subcategory: it.subcategory };   // availability is for staff only
+      category: it.category, subcategory: it.subcategory, size: it.size, description: it.description };   // availability is for staff only
     if (it.photos) pub.photos = pubPhotos(it);
     if (settings.showRental) pub.rental = it.rental;
     return pub;
@@ -597,6 +599,7 @@ function rowToItem(ss, r, c, rowNum) {
     currentShow: str(g('currentShow')), rental: str(g('rental')), replacement: str(g('replacement')),
     notes: str(g('notes')), lastDate: dayStr(ss, g('lastDate')), lastShow: str(g('lastShow')),
     notForRent: isYes(g('notForRent')),
+    size: str(g('size')), description: str(g('description')),
   };
 }
 function isYes(v) { return v === true || /^(y|yes|true|x|1|not for rent)$/i.test(str(v)); }
@@ -1061,6 +1064,8 @@ function addAsset(ss, d) {
   set('notes', str(d.notes)); set('photo', str(d.photoUrl));
   set('subcatCode', subcatCode); set('labelText', labelText(tagId, name, location));
   if (d.notForRent) { const t2 = ensureInvCol(ss, 'notForRent', 'Not For Rent'); setCell(t2.sh, rowNum, t2.c.notForRent, 'Yes'); }
+  if (str(d.size)) { const t3 = ensureInvCol(ss, 'size', 'Size'); setCell(t3.sh, rowNum, t3.c.size, str(d.size)); }
+  if (str(d.description)) { const t4 = ensureInvCol(ss, 'description', 'Description'); setCell(t4.sh, rowNum, t4.c.description, str(d.description)); }
 
   const added = tab(ss, TAB.added, false);
   if (added) added.appendRow([new Date(), name, category, subcategory, location, str(d.replacementValue), str(d.notes), str(d.photoUrl), Number(d.quantity) || 1, str(d.rentalValue)]);
@@ -1086,7 +1091,7 @@ function editAsset(ss, d) {
   }
   if (drop && 'shows' in fields) ensureDropCol({ sh, values, c }, 'shows', 'Shows');
   const allowed = drop ? ['dropNo', 'name', 'size', 'kind', 'cats', 'location', 'rental', 'replacement', 'notes', 'photo', 'shows']
-    : ['name', 'category', 'subcategory', 'location', 'quantity', 'rental', 'replacement', 'notes', 'photo', 'notForRent'];
+    : ['name', 'category', 'subcategory', 'location', 'quantity', 'rental', 'replacement', 'notes', 'photo', 'notForRent', 'size', 'description'];
   const changed = [], conflicts = [];
   if (!drop && 'notForRent' in fields) {
     const t2 = ensureInvCol(ss, 'notForRent', 'Not For Rent'); c.notForRent = t2.c.notForRent;
@@ -1094,6 +1099,10 @@ function editAsset(ss, d) {
     now.notForRent = now.notForRent ? 'Yes' : '';
     if ('notForRent' in base) base.notForRent = isYes(base.notForRent) ? 'Yes' : '';
   }
+  // Size and Description columns are added the first time either is filled in.
+  if (!drop) [['size', 'Size'], ['description', 'Description']].forEach(([k, head]) => {
+    if (k in fields && c[k] < 0 && str(fields[k])) { const t = ensureInvCol(ss, k, head); c[k] = t.c[k]; }
+  });
   // A set can't shrink below what's out right now.
   if (!drop && 'quantity' in fields) {
     const outNow = loanTotal(ss, d.assetId, now);
