@@ -7916,7 +7916,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.04 v10 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.08 v1 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -15877,13 +15877,27 @@ async function saveNotesEditLink() {
   setTimeout(closeNotesEditModal, 500);
 }
 
+// Show details for the notes Sheet's Home tab (backend 12.08 v1 fills them in;
+// an older backend just ignores the extra parameters).
+function notesHomeParams(showName) {
+  try {
+    const sh = allShows().find(s => s.name === showName);
+    if (!sh) return '';
+    const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const links = showLinks(showSlug(sh.name)).map(l => ({ name: l.name || '', url: l.url }));
+    return '&opens=' + encodeURIComponent(sh.start || '') + '&closes=' + encodeURIComponent(sh.end || '')
+      + (sh.start ? '&tech=' + ymd(techStartDate(sh.start)) : '')
+      + (links.length ? '&links=' + encodeURIComponent(JSON.stringify(links)) : '');
+  } catch (e) { return ''; }
+}
+
 async function createFreshNotesDoc() {
   const btn = document.getElementById('ne-create-btn');
   const status = document.getElementById('ne-status');
   btn.disabled = true;
   status.textContent = 'Creating doc from template…';
   jsonp(
-    SCRIPT_URL + '?action=createDoc&showName=' + encodeURIComponent(_neShowName) + '&key=' + encodeURIComponent(_neKey) + '&force=1',
+    SCRIPT_URL + '?action=createDoc&showName=' + encodeURIComponent(_neShowName) + '&key=' + encodeURIComponent(_neKey) + '&force=1' + notesHomeParams(_neShowName),
     function(data) {
       btn.disabled = false;
       if (data && data.url) {
@@ -15918,7 +15932,7 @@ async function handleNotes(key, showName, el) {
 
   // Use JSONP to bypass CORS (Apps Script supports callback param)
   jsonp(
-    SCRIPT_URL + '?action=createDoc&showName=' + encodeURIComponent(showName) + '&key=' + encodeURIComponent(key),
+    SCRIPT_URL + '?action=createDoc&showName=' + encodeURIComponent(showName) + '&key=' + encodeURIComponent(key) + notesHomeParams(showName),
     function(data) {
       if (data && data.url) {
         showNotes[key] = data.url;

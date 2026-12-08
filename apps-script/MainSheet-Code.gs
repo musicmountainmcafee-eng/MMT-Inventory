@@ -461,6 +461,72 @@ function _getNotesTemplateId() {
   return '';
 }
 
+// ── SHOW NOTES SHEET: fill the Home tab (12.08 v1) ──────────────────────────
+// The dashboard sends showName, opens, closes, tech (yyyy-mm-dd) and links (JSON
+// [{name,url}] from the show's page). Labels are found by their text in column A,
+// so moving rows around in the template doesn't break this. Links whose name
+// mentions folder / script / meeting / director go in those boxes; any others
+// are added as extra rows under the last field.
+function _fillNotesHome_(fileId, p) {
+  const ss = SpreadsheetApp.openById(fileId);
+  const home = ss.getSheetByName('Home') || ss.getSheetByName('Show Info');
+  if (!home) return;
+
+  const last = Math.max(home.getLastRow(), 20);
+  const labels = home.getRange(1, 1, last, 1).getValues().map(r => String(r[0]).trim().toLowerCase());
+  const rowOf = (re) => { for (let i = 0; i < labels.length; i++) if (re.test(labels[i])) return i + 1; return 0; };
+  const put = (re, value) => {
+    const r = rowOf(re);
+    if (!r || value === '' || value == null) return false;
+    const cell = home.getRange(r, 2);
+    if (String(cell.getValue()).trim() !== '') return true;   // never overwrite
+    cell.setValue(value);
+    return true;
+  };
+  const asDate = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : '';
+  };
+
+  put(/^show$/, p.showName || '');
+  put(/^tech/, asDate(p.tech));
+  put(/^opens?/, asDate(p.opens));
+  put(/^closes?/, asDate(p.closes));
+
+  let links = [];
+  try { links = JSON.parse(p.links || '[]'); } catch (err) {}
+  const extra = [];
+  links.forEach(l => {
+    if (!l || !l.url) return;
+    const n = String(l.name || '').toLowerCase();
+    const rich = SpreadsheetApp.newRichTextValue().setText(l.url).setLinkUrl(l.url).build();
+    let target = 0;
+    if (/folder|drive/.test(n)) target = rowOf(/^show folder/);
+    else if (/script/.test(n)) target = rowOf(/^script/);
+    else if (/meeting/.test(n)) target = rowOf(/meeting/);
+    else if (/director/.test(n)) target = rowOf(/^director.*(note|link)/);
+    if (target && String(home.getRange(target, 2).getValue()).trim() === '') {
+      home.getRange(target, 2).setRichTextValue(rich);
+    } else {
+      extra.push([l.name || 'Link', rich]);
+    }
+  });
+
+  if (extra.length) {
+    // Add right under the field list (the first blank in column A after "Show"),
+    // copying the last field's look.
+    const first = rowOf(/^show$/) || 4;
+    let lastField = first;
+    while (lastField < labels.length && labels[lastField]) lastField++;   // labels[lastField] is row lastField+1
+    extra.forEach((x, i) => {
+      const r = lastField + 1 + i;
+      home.getRange(lastField, 1, 1, 2).copyTo(home.getRange(r, 1, 1, 2), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      home.getRange(r, 1).setValue(x[0]);
+      home.getRange(r, 2).setRichTextValue(x[1]);
+    });
+  }
+}
+
 function createShowDoc(e) {
   const showName = e.parameter.showName;
   const key = e.parameter.key;
@@ -476,6 +542,10 @@ function createShowDoc(e) {
       const templateFile = DriveApp.getFileById(templateId);
       const copy = templateFile.makeCopy(docName);
       url = copy.getUrl();
+      // A Sheet template with a Home tab gets the show's details filled in (12.08 v1).
+      if (copy.getMimeType() === MimeType.GOOGLE_SHEETS) {
+        try { _fillNotesHome_(copy.getId(), e.parameter); } catch (fillErr) { /* the copy is still good */ }
+      }
     } catch (err) {
       // Template unreachable (deleted / no access) — fall back to the plain default below.
       url = null;
