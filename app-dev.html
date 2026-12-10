@@ -1758,6 +1758,8 @@ body.crew-inv-ro .iv-none { display: inline; }
 .iv-hero .iv-lock.ph span { padding: 0 11px; font-size: 13px; }
 .iv-hero.nophoto .iv-lock.ph { background: var(--surface) !important; color: var(--text-muted) !important; border-color: var(--border-strong, var(--border)) !important; }
 .iv-lock:not(.on) .v, .iv-lock.on .e { background: var(--purple); color: #fff; }
+.iv-top .iv-lock:not(.on) .e i, .iv-top .iv-lock.on .v i { display: none; }
+.iv-top .iv-lock span { padding: 0 12px; }
 @media (max-width: 640px) { .iv-lock span { padding: 0 11px; } .iv-lock span:not(:only-child) i { display: none; } .iv-lock:not(.on) .v i, .iv-lock.on .e i { display: inline; } }
 button.iv-ed { all: unset; box-sizing: border-box; display: block; cursor: text; min-height: 0 !important; height: auto !important; padding: 4px 8px !important; margin: -5px -9px !important; border: 1px dashed var(--border-strong, var(--border)) !important; border-radius: 8px !important; background: none !important; color: inherit; font: inherit; line-height: inherit; max-width: calc(100% + 18px); overflow-wrap: anywhere; }
 button.iv-ed:hover { border-color: var(--purple) !important; background: var(--purple-light) !important; }
@@ -2184,7 +2186,7 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
 
   /* Collapsed state — an icon rail, not a squeezed menu. The label is hidden
      outright rather than left to clip mid-word. */
-  .sidebar.collapsed { width: 56px; }
+  .sidebar.collapsed { width: 76px; }
 
 
 
@@ -2410,6 +2412,22 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
     .sidebar.collapsed .sidebar-link::after { display: none; }
   }
 
+  /* Collapsed rail: a short name under every icon (touch screens can't hover
+     for the tooltip), and each show's own pages boxed in its colour with a
+     Main / Kids tag, so its Notes and Script can't be mixed up. */
+  .sl-short { display: none; }
+  .sidebar.collapsed .sidebar-link { width: 66px; height: auto; min-height: 52px; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 0; margin: 0 auto 2px; }
+  .sidebar.collapsed .sl-short { display: block; max-width: 64px; font-size: 10.5px; font-weight: 600; line-height: 1.15; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .78; }
+  .sidebar.collapsed .sidebar-link.active .sl-short, .sidebar.collapsed .sidebar-link:hover .sl-short { opacity: 1; }
+  .sidebar.collapsed .sb-fold-btn { padding: 6px 0; }
+  .sidebar.collapsed .sb-qa-item, .sidebar.collapsed .sb-qa-h { flex-direction: column; gap: 3px; }
+  .sidebar.collapsed .sb-qa-h .sl-short { color: inherit; letter-spacing: 0; text-transform: none; }
+  .sidebar.collapsed .sb-qa-item > span.sl-short, .sidebar.collapsed .sb-qa-h > span.sl-short { display: block; }
+  .sidebar.collapsed .sb-show { margin: 2px 4px 8px; padding: 2px 0 2px; border-radius: 12px; background: rgba(167, 139, 250, .16); }
+  .sidebar.collapsed .sb-kshow { background: rgba(52, 211, 153, .13); }
+  .sidebar.collapsed .sb-show-card::before { content: 'Main'; display: block; text-align: center; font: 700 10.5px/1 'DM Sans', sans-serif; color: #c4b5fd; padding: 6px 0 2px; }
+  .sidebar.collapsed .sb-kshow .sb-show-card::before { content: 'Kids'; color: #a7f3d0; }
+
   /* ── Sidebar: quick links group ── */
   .sb-links-hdr { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
   .sb-links-hdr .sidebar-section-label { padding-top: 6px; }
@@ -2472,7 +2490,7 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
   /* Shift app-main when collapsed */
   .app-main { transition: margin-left 0.25s ease; }
   .sidebar.collapsed ~ .app-main,
-  .app-shell:has(.sidebar.collapsed) .app-main { margin-left: 56px; }
+  .app-shell:has(.sidebar.collapsed) .app-main { margin-left: 76px; }
   @media (max-width: 768px) {
     .sidebar.collapsed ~ .app-main,
     .app-shell:has(.sidebar.collapsed) .app-main { margin-left: 0; }
@@ -7996,7 +8014,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v7 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v8 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -15061,6 +15079,27 @@ function closeSidebarMobile() {
 }
 const SB_ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM9 4v16M15.5 9.5L13 12l2.5 2.5"/></svg>';
 const SB_ICON_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM9 4v16M13 9.5l2.5 2.5-2.5 2.5"/></svg>';
+
+// ── Sidebar short names (shown under the icons when it's collapsed) ──
+const SB_SHORT = { 'Show notes': 'Notes', 'Script & Cue Sheet': 'Script', 'Cue Sheet': 'Cues', 'Pre-Show Checklists': 'Checks', 'Day Tracker': 'Day', 'Shopping': 'Shop',
+  'Productions': 'Shows', 'All Shows': 'All shows', 'All Scripts': 'Scripts', 'Show Calendar': 'Calendar', 'Stock & Storage': 'Stock', 'Set Piece Catalogue': 'Set pieces',
+  'Storage Map': 'Map', 'Reference Photos': 'Photos', 'Utilities': 'More', 'Cleaning Log': 'Cleaning', 'To Do 2 (beta)': 'To Do 2', 'Side Job Notes': 'Side jobs',
+  'New to-do': '+ To-do', 'Shopping item': '+ Shop', 'Set piece': '+ Piece', 'Reference photo': '+ Photo' };
+function sbShortLabels() {
+  document.querySelectorAll('#sidebar .sidebar-link, #sidebar .sb-qa-item, #sidebar .sb-qa-h').forEach(a => {
+    if (a.querySelector(':scope > .sl-short')) return;
+    const full = a.classList.contains('sb-qa-h') ? 'Quick add' : a.getAttribute('data-label') || (a.querySelector('.sl-label') || a.querySelector(':scope > span:not(.sl-icon):not(.sb-qa-plus)') || {}).textContent || '';
+    if (!full) return;
+    const s = document.createElement('span');
+    s.className = 'sl-short'; s.setAttribute('aria-hidden', 'true');
+    s.textContent = SB_SHORT[full] || full;
+    a.appendChild(s);
+  });
+}
+(function () {
+  const go = () => { sbShortLabels(); const nav = document.querySelector('#sidebar'); if (nav && window.MutationObserver) { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(sbShortLabels, 50); }).observe(nav, { childList: true, subtree: true }); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
 function toggleSidebarCollapse() {
   const sidebar = document.getElementById('sidebar');
   const btn = document.getElementById('sidebar-collapse-btn');
