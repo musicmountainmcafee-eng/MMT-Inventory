@@ -1733,6 +1733,21 @@ select.iv-chip { appearance: none; -webkit-appearance: none; padding-right: 28px
 .iv-miss { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--border-strong, var(--border)); border-radius: 12px; font-size: 13px; color: var(--text-muted); }
 .iv-miss span { flex: 1; min-width: 0; }
 .iv-miss b { color: var(--text); font-weight: 600; }
+.iv-headrow { display: flex; align-items: flex-start; gap: 10px; }
+.iv-set .iv-idline { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.iv-set .iv-idline > span:last-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.iv-set .iv-h1 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.iv-headpill { flex-shrink: 0; margin-top: 4px; }
+.iv-facts.one { grid-template-columns: minmax(0, 1fr); }
+.iv-set .iv-outbox { margin-top: 16px; }
+.iv-add { all: unset; cursor: pointer; color: var(--purple, #6b5bd2); font-weight: 600; font-size: inherit; line-height: inherit; }
+button.iv-add { min-height: 0 !important; height: auto !important; padding: 10px 14px 10px 0 !important; margin: -10px 0 !important; border: 0 !important; background: none !important; }
+[data-theme="dark"] .iv-add { color: #b9aef5; }
+.iv-add:hover { text-decoration: underline; }
+.iv-add:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; border-radius: 4px; }
+.iv-none { display: none; color: var(--text-muted); }
+body.crew-inv-ro .iv-none { display: inline; }
+.iv-muted { color: var(--text-muted); font-weight: 500; }
 .iv-hero .iv-phbar { position: absolute; right: 10px; bottom: 10px; padding: 0; }
 .iv-hero .iv-phbar .iv-btn { background: rgba(0,0,0,.55) !important; color: #fff !important; border-color: transparent !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 
@@ -7942,7 +7957,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v3 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v4 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -17081,18 +17096,6 @@ const IV_PH_ICON = {
   copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/></svg>',
   dl: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>'
 };
-// What a set piece still needs, so the catalogue fills in as people use it.
-// The spot isn't listed: the Stored at box has its own Set spot button.
-function ivMissHTML(i) {
-  if (i.drop) return '';
-  const m = [];
-  if (!ivPhList(i).length) m.push('photo');
-  if (ivScriptNo() >= 10 && !i.size) m.push('size');
-  if (!i.rental) m.push('rental value');
-  if (!i.replacement) m.push('replacement cost');
-  if (!m.length) return '';
-  return `<div class="iv-miss"><span>Still to fill in: <b>${m.join(', ')}</b></span><button class="iv-btn sm" onclick="ivOpenEdit(${ivJ(i.assetId)})">Fill in</button></div>`;
-}
 // Stored at › Move / Set spot: pick on the warehouse map, saved to the Sheet
 // straight away (only the location field, with the old value as the base, so
 // a change someone else made meanwhile is kept).
@@ -17144,9 +17147,17 @@ function ivItemHTML(i, inPane) {
         <div class="iv-hint" style="margin-top:2px">${l.dueBack ? (ll > 0 ? '<span class="iv-warn">Was due ' + ivFmt(l.dueBack) + ' · ' + ll + ' day' + (ll === 1 ? '' : 's') + ' late</span>' : 'Back by ' + ivFmt(l.dueBack)) : 'No due date'}${l.type ? ' · ' + ivE(l.type) : ''}</div></div>
         <button class="iv-cin" onclick="ivOpenCheckIn([${ivJ(i.assetId)}], { loanId: ${ivJ(l.loanId)} })">In</button></div>`; }).join('')}</div>` : '';
   return `
-    <div class="iv-hero${big ? '' : ' none'}">${big ? `<img src="${ivE(big)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<button class="iv-btn sm" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.photo} Add a photo</button>`}
+    <div class="iv-hero${big ? '' : i.drop ? ' none' : ' nophoto'}">${big ? `<img src="${ivE(big)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<button class="iv-btn sm" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.photo} Add a photo</button>`}
       ${inPane ? '' : `<button class="iv-ib l" aria-label="Back to inventory" onclick="ivClose()">${IV_ICON.back}</button>`}
       ${big ? ivPhBar(i) : ''}</div>
+    ${i.drop ? ivDropInfoHTML(i, set, late, loanBox) : ivSetInfoHTML(i, set, late, loanBox, histHTML)}
+    <div class="iv-actions"${inPane ? ' style="position:sticky;bottom:0"' : ''}>
+      ${i.drop ? '' : `<button class="iv-btn big" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.edit} Edit</button>`}<button class="iv-btn big" onclick="ivOpenLabels(false, [${ivJ(i.assetId)}])">Label</button>${i.drop ? `<button class="iv-btn big" onclick="ivStartMove(${ivJ(i.assetId)})">Move</button><button class="iv-btn big pri grow" onclick="ivOpenEdit(${ivJ(i.assetId)})">Edit</button>` : ''}${actions}
+    </div>`;
+}
+
+function ivDropInfoHTML(i, set, late, loanBox) {
+  return `
     <div class="iv-info">
       <div style="display:flex;align-items:flex-start;gap:10px">
         <div style="flex:1;min-width:0"><h2 class="iv-h1">${ivE(i.name || '(no name)')}</h2>${i.drop ? `<div class="iv-mono">${ivE([i.dropNo ? 'Drop #' + i.dropNo : i.assetId, i.size, i.kind].filter(Boolean).join(' · '))}</div>` : `<div class="iv-idline"><span class="iv-tagid">${ivE(i.tagId || i.assetId)}</span>${ivE([i.category, i.subcategory].filter(Boolean).join(' › '))}</div>`}${i.drop && i.cats ? `<div class="iv-wrap" style="margin-top:6px">${ivCatList(i).map(c => `<span class="iv-pill" style="background:var(--iv-out-bg);color:var(--iv-out)">${ivE(c)}</span>`).join('')}</div>` : ''}</div>
@@ -17154,8 +17165,7 @@ function ivItemHTML(i, inPane) {
       </div>
       ${loanBox}${!set && ivIsOut(i) ? `<div class="iv-outbox${late > 0 ? ' late' : ''}"><div class="iv-k">OUT TO</div><b>${ivE(i.currentShow || '—')}</b><div class="iv-hint" style="margin-top:2px">${i.dueBack ? (late > 0 ? '<span class="iv-warn">Was due ' + ivFmt(i.dueBack) + ' · ' + late + ' day' + (late === 1 ? '' : 's') + ' late</span>' : 'Back by ' + ivFmt(i.dueBack)) : 'No due date'}${i.type ? ' · ' + ivE(i.type) : ''}</div></div>` : ''}
       <div class="iv-where${!i.drop && !i.location ? ' unset' : ''}">${IV_ICON.pin}<div style="flex:1;min-width:0"><div class="iv-k">STORED AT</div><b>${ivE(i.location || 'Not set yet')}</b></div>${i.drop ? `<button class="iv-btn sm" onclick="ivOpenRack(${ivJ(i.assetId)})">${ivRackSpot(i) ? 'See on map' : 'Put on map'}</button>` : `<div class="iv-where-b">${whFind(i.location) ? `<button class="iv-btn sm" onclick="whShowOnMap(${ivJ(i.assetId)})">Map</button>` : ''}<button class="iv-btn sm${i.location ? '' : ' pri'}" id="iv-spot-go" onclick="ivSpotOpen(${ivJ(i.assetId)})">${i.location ? 'Move' : 'Set spot'}</button></div>`}</div>
-      ${ivMissHTML(i)}
-      <div class="iv-facts">
+            <div class="iv-facts">
         ${i.drop ? `<div><div class="iv-k">SIZE</div><div class="iv-v">${ivE(i.size || '—')}</div></div>` : `<div><div class="iv-k">QUANTITY</div><div class="iv-v">${ivE(i.quantity || '1')}${set && ivIsOut(i) ? ' <span style="color:var(--text-muted);font-weight:500">· ' + ivInQty(i) + ' in</span>' : ''}</div></div>`}
         ${!i.drop && i.size ? `<div><div class="iv-k">SIZE</div><div class="iv-v">${ivE(i.size)}</div></div>` : ''}
         ${i.rental || i.drop ? `<div><div class="iv-k">RENTAL VALUE</div><div class="iv-v">${i.rental ? '$' + ivE(i.rental.replace(/^\$/, '')) : '—'}</div></div>` : ''}
@@ -17167,9 +17177,42 @@ function ivItemHTML(i, inPane) {
       ${ivGalleryHTML(i)}
       ${i.drop ? ivShowsHTML(i) : `<div style="margin-top:16px"><div class="iv-k">HISTORY</div>${histHTML}</div>`}
     </div>
-    <div class="iv-actions"${inPane ? ' style="position:sticky;bottom:0"' : ''}>
-      ${i.drop ? '' : `<button class="iv-btn big" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.edit} Edit</button>`}<button class="iv-btn big" onclick="ivOpenLabels(false, [${ivJ(i.assetId)}])">Label</button>${i.drop ? `<button class="iv-btn big" onclick="ivStartMove(${ivJ(i.assetId)})">Move</button><button class="iv-btn big pri grow" onclick="ivOpenEdit(${ivJ(i.assetId)})">Edit</button>` : ''}${actions}
-    </div>`;
+`;
+}
+// A set piece always shows the same boxes in the same order, filled in or not,
+// so the eye always knows where to look. Empty ones offer + Add (opens Edit).
+function ivSetInfoHTML(i, set, late, loanBox, histHTML) {
+  const id = ivJ(i.assetId);
+  const add = `<button class="iv-add" onclick="ivOpenEdit(${id})">+ Add</button><span class="iv-none">—</span>`;
+  const cell = (k, v, wide) => `<div${wide ? ' class="wide"' : ''}><div class="iv-k">${k}</div><div class="iv-v">${v}</div></div>`;
+  const money = v => v ? '$' + ivE(String(v).replace(/^\$/, '')) : add;
+  const status = ivIsLate(i) ? '<span class="iv-pill late">Late</span>' : set && ivIsOut(i) ? `<span class="iv-pill out">${ivInQty(i)} of ${ivQty(i)} in</span>` : ivIsOut(i) ? '<span class="iv-pill out">Out</span>' : '<span class="iv-pill in">In storage</span>';
+  const outBox = loanBox || (ivIsOut(i) ? `<div class="iv-outbox${late > 0 ? ' late' : ''}"><div class="iv-k">OUT TO</div><b>${ivE(i.currentShow || '—')}</b><div class="iv-hint" style="margin-top:2px">${i.dueBack ? (late > 0 ? '<span class="iv-warn">Was due ' + ivFmt(i.dueBack) + ' · ' + late + ' day' + (late === 1 ? '' : 's') + ' late</span>' : 'Back by ' + ivFmt(i.dueBack)) : 'No due date'}${i.type ? ' · ' + ivE(i.type) : ''}</div></div>` : '');
+  const used = [i.lastShow, i.lastDate ? ivFmt(i.lastDate) : ''].filter(Boolean).join(' · ');
+  return `
+    <div class="iv-info iv-set">
+      <div class="iv-headrow">
+        <div style="flex:1;min-width:0"><h2 class="iv-h1">${ivE(i.name || '(no name)')}</h2><div class="iv-idline"><span class="iv-tagid">${ivE(i.tagId || i.assetId)}</span><span title="${ivE([i.category, i.subcategory].filter(Boolean).join(' › '))}">${ivE([i.category, i.subcategory].filter(Boolean).join(' › ') || 'No category')}</span></div></div>
+        <div class="iv-headpill">${status}</div>
+      </div>
+      <div class="iv-where${i.location ? '' : ' unset'}">${IV_ICON.pin}<div style="flex:1;min-width:0"><div class="iv-k">STORED AT</div><b>${ivE(i.location || 'Not set yet')}</b></div><div class="iv-where-b">${whFind(i.location) ? `<button class="iv-btn sm" onclick="whShowOnMap(${id})">Map</button>` : ''}<button class="iv-btn sm${i.location ? '' : ' pri'}" id="iv-spot-go" onclick="ivSpotOpen(${id})">${i.location ? 'Move' : 'Set spot'}</button></div></div>
+      <div class="iv-facts">
+        ${cell('QUANTITY', ivE(i.quantity || '1') + (set && ivIsOut(i) ? ' <span style="color:var(--text-muted);font-weight:500">· ' + ivInQty(i) + ' in</span>' : ''))}
+        ${cell('SIZE', i.size ? ivE(i.size) : ivScriptNo() >= 10 ? add : '<span class="iv-muted">—</span>')}
+        ${cell('RENTAL VALUE', money(i.rental))}
+        ${cell('REPLACEMENT', money(i.replacement))}
+        ${cell('LAST USED', used ? ivE(used) : '<span class="iv-muted">Not yet</span>')}
+        ${cell('FOR RENT', i.notForRent ? '<span class="iv-warn">No, not for rent</span>' : 'Yes')}
+      </div>
+      ${outBox}
+      <div class="iv-facts one">
+        ${cell('FOR RENTERS', i.description ? ivE(i.description) : ivScriptNo() >= 10 ? add : '<span class="iv-muted">—</span>', true)}
+        ${cell('NOTES', i.notes ? `<span style="color:var(--text-muted)">${ivE(i.notes)}</span>` : add, true)}
+        ${cell('HISTORY', histHTML, true)}
+      </div>
+      ${ivGalleryHTML(i)}
+    </div>
+`;
 }
 
 // ── Overlay stack ───────────────────────────────────────────────────────────
