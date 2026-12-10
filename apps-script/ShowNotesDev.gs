@@ -1,5 +1,5 @@
 /**
- * MMT Show Notes — backend   (12.10 v1)
+ * MMT Show Notes — backend   (12.10 v2)
  *
  * A standalone Apps Script project. It does NOT touch the live dashboard
  * backend, the live Sheet, or any existing show notes workbook. Everything it
@@ -45,8 +45,8 @@
  *   written by label (getBook returns them; setHome writes one).
  */
 
-var VERSION = '12.10 v1';
-var BUILD_NO = 4;          // bump on every backend change; self-update only moves up
+var VERSION = '12.10 v2';
+var BUILD_NO = 5;          // bump on every backend change; self-update only moves up
 var API_LEVEL = 3;
 var SOURCE_URLS = [
   'https://api.github.com/repos/musicmountainmcafee-eng/MMT-Inventory/contents/apps-script/ShowNotesDev.gs?ref=main',
@@ -550,9 +550,13 @@ function openBook_(sheetId) {
   // script runs as, with a Home tab that starts with SHOW NOTES.
   var file;
   try { file = DriveApp.getFileById(sheetId); } catch (e) { throw new Error("Can't open that Sheet"); }
-  var me = Session.getEffectiveUser().getEmail();
+  // Compare with the owner of the account's own My Drive. (Session.getEffectiveUser
+  // would need an extra email permission this script doesn't have.)
+  var me = '';
+  try { me = DriveApp.getRootFolder().getOwner().getEmail(); } catch (e) {}
   var owner = file.getOwner();
-  if (!owner || owner.getEmail() !== me) throw new Error('That Sheet is not yours, so the dashboard won\'t open it');
+  var ownerEmail = owner ? owner.getEmail() : '';
+  if (!me || !ownerEmail || ownerEmail !== me) throw new Error('That Sheet is not yours, so the dashboard won\'t open it');
   if (file.getMimeType() !== MimeType.GOOGLE_SHEETS) throw new Error('Not a Google Sheet');
   var ss = SpreadsheetApp.openById(sheetId);
   if (!isNotesSheet_(ss)) throw new Error('That Sheet is not a show notes Sheet (no Home tab)');

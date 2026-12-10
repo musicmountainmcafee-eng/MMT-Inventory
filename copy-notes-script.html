@@ -3,11 +3,11 @@
 <style>body{font-family:-apple-system,system-ui,sans-serif;margin:16px;background:#fff;color:#222}
 button{font-size:18px;padding:12px 22px;border:0;border-radius:8px;background:#534ab7;color:#fff;cursor:pointer}
 #ok{margin-left:12px;color:#1a7f37;font-weight:600}textarea{width:100%;height:60vh;margin-top:14px;font:12px ui-monospace,monospace;box-sizing:border-box}</style></head>
-<body><h2>MMT Show Notes script update (12.10 v1, build 4: opens the show notes Sheets in the dashboard)</h2>
-<p>Tap Copy. In the <b>MMT Show Notes</b> Apps Script project (not MMT Warehouse), select everything in Code.gs and paste over it. Save, then Deploy → Manage deployments → ✎ → Version: New version → Deploy.</p>
+<body><h2>MMT Show Notes script update (12.10 v2, build 5: opens the show notes Sheets in the dashboard)</h2>
+<p>Tap Copy. In the <b>MMT Show Notes DEV</b> Apps Script project (not MMT Warehouse), select everything in Code.gs and paste over it. Save, then Deploy → Manage deployments → ✎ → Version: New version → Deploy.</p>
 <button onclick="cp()">Copy the code</button><span id="ok"></span>
 <textarea id="c" readonly>/**
- * MMT Show Notes — backend   (12.10 v1)
+ * MMT Show Notes — backend   (12.10 v2)
  *
  * A standalone Apps Script project. It does NOT touch the live dashboard
  * backend, the live Sheet, or any existing show notes workbook. Everything it
@@ -53,8 +53,8 @@ button{font-size:18px;padding:12px 22px;border:0;border-radius:8px;background:#5
  *   written by label (getBook returns them; setHome writes one).
  */
 
-var VERSION = &#x27;12.10 v1&#x27;;
-var BUILD_NO = 4;          // bump on every backend change; self-update only moves up
+var VERSION = &#x27;12.10 v2&#x27;;
+var BUILD_NO = 5;          // bump on every backend change; self-update only moves up
 var API_LEVEL = 3;
 var SOURCE_URLS = [
   &#x27;https://api.github.com/repos/musicmountainmcafee-eng/MMT-Inventory/contents/apps-script/ShowNotesDev.gs?ref=main&#x27;,
@@ -558,9 +558,13 @@ function openBook_(sheetId) {
   // script runs as, with a Home tab that starts with SHOW NOTES.
   var file;
   try { file = DriveApp.getFileById(sheetId); } catch (e) { throw new Error(&quot;Can&#x27;t open that Sheet&quot;); }
-  var me = Session.getEffectiveUser().getEmail();
+  // Compare with the owner of the account&#x27;s own My Drive. (Session.getEffectiveUser
+  // would need an extra email permission this script doesn&#x27;t have.)
+  var me = &#x27;&#x27;;
+  try { me = DriveApp.getRootFolder().getOwner().getEmail(); } catch (e) {}
   var owner = file.getOwner();
-  if (!owner || owner.getEmail() !== me) throw new Error(&#x27;That Sheet is not yours, so the dashboard won\&#x27;t open it&#x27;);
+  var ownerEmail = owner ? owner.getEmail() : &#x27;&#x27;;
+  if (!me || !ownerEmail || ownerEmail !== me) throw new Error(&#x27;That Sheet is not yours, so the dashboard won\&#x27;t open it&#x27;);
   if (file.getMimeType() !== MimeType.GOOGLE_SHEETS) throw new Error(&#x27;Not a Google Sheet&#x27;);
   var ss = SpreadsheetApp.openById(sheetId);
   if (!isNotesSheet_(ss)) throw new Error(&#x27;That Sheet is not a show notes Sheet (no Home tab)&#x27;);
@@ -743,5 +747,5 @@ function setup() {
 <script>function cp(){const t=document.getElementById('c');t.select();t.setSelectionRange(0,t.value.length);
 const done=()=>{document.getElementById('ok').textContent='Copied ('+t.value.length.toLocaleString()+' characters)';};
 (navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(done,()=>{document.execCommand('copy');done();});}</script>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v1</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v2</div>
 </body></html>
