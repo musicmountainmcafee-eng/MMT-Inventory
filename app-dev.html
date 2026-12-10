@@ -2463,7 +2463,9 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
   @media (max-width: 768px) { #sidebar:not(.collapsed) .sb-show > .sidebar-link { min-height: 40px !important; height: 40px; } }
 
   /* Home (Dec 10): what's changed + where you were */
-  #hm { display: none !important; }
+  /* Until the inventory script keeps a change log (inv-12), Home stays as it was. */
+  body:not(.hx-off) #hm { display: none !important; }
+  body.hx-off #hx { display: none !important; }
   .hx { display: flex; gap: 20px; align-items: flex-start; padding: 4px 0 24px; }
   .hx-feed { flex: 1; min-width: 0; padding: 18px 20px !important; }
   .hx-side { width: 270px; flex: none; display: flex; flex-direction: column; gap: 14px; }
@@ -8099,7 +8101,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v2 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v3 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -17029,6 +17031,7 @@ setTimeout(hereTick, 2500);
 // with actLog(). Home shows the log newest first, grouped by day, with the
 // places this device had open last beside it. It fetches the log again when
 // the change counter in the every-few-seconds check moves.
+try { document.body.classList.add('hx-off'); } catch (e) {}   // the old Home until the change log answers
 var _hxOpenRuns = {}, _hxItems = null, _hxAct = null, _hxErr = '', _hxFilter = 'all', _hxLoading = false, _hxPrevTab = '', _actQ = [], _actT = 0;
 const HX_FILTERS = [['all', 'All'], ['ware', 'Set pieces & map'], ['shows', 'Shows & scripts'], ['lists', 'To-dos & shopping']];
 const HX_AREA = { 'Set pieces': 'ware', 'Drops': 'ware', 'Storage map': 'ware', 'Paint': 'ware', 'Scripts': 'shows', 'Show notes': 'shows', 'Checklists': 'shows', 'To-dos': 'lists', 'Shopping': 'lists' };
@@ -17061,7 +17064,7 @@ function hxLoad() {
   const q = invUrl() + '?action=activity&n=200&key=' + encodeURIComponent(CORRECT_PIN) + '&_=' + Date.now();
   const ok = d => {
     _hxLoading = false;
-    if (d && d.success && Array.isArray(d.items)) { _hxItems = d.items; _hxAct = d.act; _hxErr = ''; }
+    if (d && d.success && Array.isArray(d.items)) { _hxItems = d.items; _hxAct = d.act; _hxErr = ''; document.body.classList.remove('hx-off'); }
     else if (d && d.success) _hxErr = 'old';
     else _hxErr = 'fail';
     hxRender();
