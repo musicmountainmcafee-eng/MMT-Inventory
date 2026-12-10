@@ -64,7 +64,7 @@ ol li{margin:6px 0}h3{margin-top:28px}</style></head>
  */
 const SHEET_ID  = '1ZC6eyjym1wLtPNG9G_rNFP_Txke1-VJtt7mrPsL0WOA';
 const WRITES_ON = true;   // saving is on (switched on 10.16)
-const VERSION   = 'inv-10';   // inv-N: self-update only moves to a higher N
+const VERSION   = 'inv-11';   // inv-N: self-update only moves to a higher N
 // The dashboard PIN. Change it here and in the dashboard together.
 const STAFF_KEY = '1483';
 
@@ -135,12 +135,18 @@ function doGet(e) {
   const p = (e &amp;&amp; e.parameter) || {};
   const cb = p.callback;
   try {
+    // The every-few-seconds check from open dashboards: the change number and
+    // who else is here. Neither opens the Sheet, so it stays quick and cheap.
+    if (p.action === 'rev') {
+      if (!staffOk(p)) return out(withVer({ success: false, needKey: true, error: 'Staff PIN needed.' }), cb);
+      return out(withVer({ success: true, rev: rev_(), here: presence_(p) }), cb);
+    }
     const ss = book();
     let res;
     if (p.action === 'catalog') return out(withVer(catalog(ss, staffOk(p))), cb);
     if (p.action &amp;&amp; !staffOk(p)) return out(withVer({ success: false, needKey: true, error: 'Staff PIN needed.' }), cb);
     switch (p.action) {
-      case 'all':       res = { success: true, items: readItems(ss), removed: readItems(ss, true), history: readHistory(ss), paints: readPaints(ss), prefixes: readPrefixes(ss), nextId: nextAssetId(ss), dropSettings: dropSettings(ss) }; break;
+      case 'all':       res = { success: true, rev: rev_(), items: readItems(ss), removed: readItems(ss, true), history: readHistory(ss), paints: readPaints(ss), prefixes: readPrefixes(ss), nextId: nextAssetId(ss), dropSettings: dropSettings(ss) }; break;
       case 'inventory': res = { success: true, items: readItems(ss) }; break;
       case 'history':   res = { success: true, history: readHistory(ss) }; break;
       case 'paints':    res = { success: true, paints: readPaints(ss) }; break;
@@ -171,6 +177,9 @@ function doPost(e) {
     if (rq) { let hit = null; try { hit = CacheService.getScriptCache().get(rq); } catch (e) {} if (hit) { const r0 = JSON.parse(hit); r0.replayed = true; return out(r0); } }
     const ss = book();
     const res = run_(ss, data);
+    // Every save moves the change number on (inside the lock, so two saves
+    // never get the same one); open dashboards see it and fetch the changes.
+    if (res &amp;&amp; res.success) { try { res.rev = bumpRev_(); } catch (e) {} }
     if (rq &amp;&amp; res &amp;&amp; res.success) {
       let txt = JSON.stringify(res);
       if (txt.length &gt; 90000) txt = JSON.stringify({ success: true, assetId: res.assetId, tagId: res.tagId, updated: res.updated, skipped: res.skipped, slim: true });
@@ -206,6 +215,37 @@ function run_(ss, data) {
 }
 
 // ── Catalog ─────────────────────────────────────────────────────────────────
+// ── Change number and who's here (inv-11) ───────────────────────────────────
+// Kept in the script cache (already used for resent saves, so no new Google
+// permission is needed). If Google ever clears it, it starts again from a new
+// random block of numbers, so an open dashboard sees a different number and
+// fetches everything once; it can never land back on a number one already has.
+function rev_() {
+  const c = CacheService.getScriptCache();
+  let v = +(c.get('inv_rev') || 0);
+  if (!v) { v = (1 + Math.floor(Math.random() * 8999)) * 1000000; try { c.put('inv_rev', String(v), 21600); } catch (e) {} }
+  return v;
+}
+function bumpRev_() {   // only called inside the script lock
+  const n = rev_() + 1;
+  CacheService.getScriptCache().put('inv_rev', String(n), 21600);
+  return n;
+}
+// Each open dashboard says who it is (dev: a random id per device, me: the
+// staff name, at: the tab, and the piece open if any; ed: 1 while editing).
+// Kept in the script cache for a minute; anyone not heard from in 20 seconds
+// drops off. Nothing here is written to the Sheet.
+function presence_(p) {
+  const dev = String(p.dev || '').replace(/[^\w-]/g, '').slice(0, 40);
+  const now = Date.now();
+  const cache = CacheService.getScriptCache();
+  let list = [];
+  try { list = JSON.parse(cache.get('inv_here') || '[]') || []; } catch (e) { list = []; }
+  list = list.filter(x =&gt; x &amp;&amp; x.dev !== dev &amp;&amp; now - x.t &lt; 20000);
+  if (dev) list.push({ dev, me: String(p.me || '').slice(0, 40), at: String(p.at || '').slice(0, 20), id: String(p.id || '').slice(0, 30), ed: p.ed === '1' ? 1 : 0, t: now });
+  try { cache.put('inv_here', JSON.stringify(list.slice(-30)), 60); } catch (e) {}
+  return list.filter(x =&gt; x.dev !== dev).map(x =&gt; ({ dev: x.dev, me: x.me, at: x.at, id: x.id, ed: x.ed, ago: Math.round((now - x.t) / 1000) }));
+}
 function staffOk(p) { return !STAFF_KEY || String((p &amp;&amp; p.key) || '') === STAFF_KEY; }
 function withVer(res) { res.writesOn = WRITES_ON; res.version = VERSION; return res; }
 
@@ -1196,5 +1236,5 @@ function deletePaint(ss, d) {
 <script>function cp(id){const t=document.getElementById(id);t.select();t.setSelectionRange(0,t.value.length);
 const done=()=>{document.getElementById(id+'-ok').textContent='Copied ('+t.value.length.toLocaleString()+' characters)';};
 (navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(done,()=>{document.execCommand('copy');done();});}</script>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.04 v2</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v1</div>
 </body></html>

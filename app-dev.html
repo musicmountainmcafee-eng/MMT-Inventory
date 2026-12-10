@@ -1748,6 +1748,9 @@ button.iv-add { min-height: 0 !important; height: auto !important; padding: 10px
 .iv-none { display: none; color: var(--text-muted); }
 body.crew-inv-ro .iv-none { display: inline; }
 .iv-muted { color: var(--text-muted); font-weight: 500; }
+.iv-here { color: var(--green, #0a7d3c); font-weight: 600; }
+[data-theme="dark"] .iv-here { color: #7fd8a0; }
+.iv-herepill { position: absolute; top: 12px; right: 12px; max-width: calc(100% - 80px); padding: 6px 10px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .iv-hero .iv-phbar { position: absolute; right: 10px; bottom: 10px; padding: 0; }
 .iv-hero .iv-phbar .iv-btn { background: rgba(0,0,0,.55) !important; color: #fff !important; border-color: transparent !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 
@@ -7957,7 +7960,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v4 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v5 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -16570,12 +16573,12 @@ function ivBig(raw) {
 // The Set Pieces tab and the Drops tab are the same screens over different items.
 // The inventory script this page expects. From inv-7 on, the script updates
 // itself from GitHub when asked; older ones need one last paste.
-const IV_SCRIPT_WANT = 10;   // inv-10: Size and Description for renters
+const IV_SCRIPT_WANT = 11;   // inv-10: Size and Description for renters · inv-11: live updates between devices, who's here
 function ivScriptNo() { const m = /inv-(\d+)/.exec(iv.version || ''); return m ? +m[1] : 0; }
 function ivScriptNote() {
   if (!iv.loaded || iv.src !== 'api' || !iv.version || ivScriptNo() >= IV_SCRIPT_WANT) return '';
   // Self-update needs the script on its own Cloud project; until then the copy page is the way.
-  return `<div class="iv-note"><span><b>An update for the inventory script is ready</b> (running ${ivE(iv.version)}). On a computer, open the <a href="copy-inventory-script.html" target="_blank" rel="noopener">copy page</a>, paste box 2 over Code.gs, save, then Deploy › Manage deployments › ✎ › New version.</span>${ivScriptNo() >= 7 ? `<button class="iv-btn sm" id="iv-upd" onclick="ivScriptUpdate()">Try Update now</button>` : ''}</div>`;
+  return `<div class="iv-note"><span><b>An update for the inventory script is ready</b> (running ${ivE(iv.version)})${ivScriptNo() < 11 ? ': it lets several people work here at once and see each other\'s changes within seconds' : ''}. On a computer, open the <a href="copy-inventory-script.html" target="_blank" rel="noopener">copy page</a>, paste box 2 over Code.gs, save, then Deploy › Manage deployments › ✎ › New version.</span>${ivScriptNo() >= 7 ? `<button class="iv-btn sm" id="iv-upd" onclick="ivScriptUpdate()">Try Update now</button>` : ''}</div>`;
 }
 async function ivScriptUpdate() {
   const b = document.getElementById('iv-upd'); if (b) { b.disabled = true; b.textContent = 'Updating…'; }
@@ -16586,6 +16589,104 @@ async function ivScriptUpdate() {
   if (res && res.success) { ivToast(ivE(res.reason || 'Already up to date.')); loadInventoryData(); return; }
   ivToast(ivE((res && res.error) || 'Could not reach the inventory script.') + ' Nothing was changed. Use the copy page instead.', { err: true, ms: 10000 });
 }
+
+// ── Several people at once (inv-11) ─────────────────────────────────────────
+// While Set Pieces, Drops or the Storage Map is on screen, this device asks the
+// inventory script every few seconds for the Sheet's change number (a tiny
+// check that doesn't open the Sheet) and says who's here. When the number has
+// moved, the catalogue is fetched again, so everyone sees each other's saves
+// within seconds. Saves themselves were already safe: one at a time on the
+// Sheet, and an edit only sends the boxes that were changed.
+const IV_LIVE_MS = 4000;
+var _ivLiveBusy = false, _ivLiveWait = 0, _ivHereSig = '', _ivEdWarned = '';
+function ivDevId() {
+  let d = '';
+  try { d = localStorage.getItem('mmt_inv_dev') || ''; if (!d) { d = 'd' + Math.random().toString(36).slice(2, 10); localStorage.setItem('mmt_inv_dev', d); } } catch (e) {}
+  return d || (window._ivDev = window._ivDev || 'd' + Math.random().toString(36).slice(2, 10));
+}
+function ivLiveTab() { return currentTab === 'inventory' || currentTab === 'drops' || currentTab === 'storagemap'; }
+function ivOpenId() {
+  const t = ivTop();
+  if (t && t.v === 'edit') return (iv.form && iv.form.assetId) || '';
+  if (t && t.v === 'item') return t.id || '';
+  return iv.wide && iv.detail ? iv.detail : '';
+}
+function ivLiveTyping() {
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'iv-q' && a.closest('#iv-app'));
+}
+// A save's answer carries the new number: if it's just ours, there's nothing to fetch.
+function ivSawRev(res) {
+  if (!res || typeof res.rev !== 'number') return;
+  if (iv.rev != null && res.rev === iv.rev + 1) iv.rev = res.rev;
+  else setTimeout(ivLiveTick, 400);
+}
+function ivLiveTick() {
+  if (_ivLiveBusy || document.hidden || !ivLiveTab() || !invUrl() || !iv.loaded || iv.src !== 'api' || iv.loading) return;
+  if (ivScriptNo() < 11) {   // an older script has no change number: fetch again once a minute while open
+    if (Date.now() - (iv.syncedAt || 0) > 60000 && !iv.busy) loadInventoryData();
+    return;
+  }
+  _ivLiveBusy = true;
+  const t = ivTop(), id = ivOpenId();
+  const q = invUrl() + '?action=rev&key=' + encodeURIComponent(CORRECT_PIN) + '&dev=' + ivDevId() + '&me=' + encodeURIComponent(sessionStaffName || (userName !== 'TD' ? userName : '') || '') +
+    '&at=' + currentTab + (id ? '&id=' + encodeURIComponent(id) : '') + (t && t.v === 'edit' ? '&ed=1' : '') + '&_=' + Date.now();
+  const ok = d => {
+    _ivLiveBusy = false;
+    if (!d || !d.success) return;
+    ivHereTake(d.here || []);
+    if (typeof d.rev === 'number' && d.rev !== iv.rev && !iv.busy) ivLiveReload();
+  };
+  fetch(q, { credentials: 'omit', cache: 'no-store' }).then(r => r.json()).then(ok, () => jsonp(q, ok, () => { _ivLiveBusy = false; }, 8000));
+}
+function ivLiveReload() {
+  clearTimeout(_ivLiveWait);
+  if (ivLiveTyping()) { _ivLiveWait = setTimeout(ivLiveReload, 1500); return; }   // not while someone is typing or picking here
+  const id = ivOpenId(), t = ivTop(), was = id && ivItem(id) ? JSON.stringify(ivItem(id)) : '';
+  if (document.activeElement && document.activeElement.id === 'iv-q') iv._refocus = true;
+  Promise.resolve(loadInventoryData()).then(() => {
+    if (t && t.v === 'item' && ivTop() === t) ivRenderOv();
+    if (currentTab === 'storagemap') { try { renderStorageMap(); } catch (e) {} }
+    const now = id && ivItem(id);
+    if (!was || !now || JSON.stringify(now) === was) return;
+    const who = (iv.here || []).find(x => x.id === id && x.me);
+    const name = who ? ivE(who.me) : 'Someone';
+    if (t && t.v === 'edit') ivToast(`${name} just changed <b>${ivE(now.name)}</b> on another device. When you save, only the boxes you changed are saved, so their change stays.`, { ms: 9000 });
+    else ivToast(`${name} just changed <b>${ivE(now.name)}</b> on another device. This shows the new version.`, { ms: 6000 });
+  });
+}
+function ivHereTake(list) {
+  iv.here = list.filter(x => x && x.ago < 20);
+  const sig = JSON.stringify(iv.here.map(x => [x.dev, x.me, x.at, x.id, x.ed]).sort());
+  // Someone else opened Edit on the piece this device is editing: say so once.
+  const t = ivTop(), id = ivOpenId();
+  if (t && t.v === 'edit' && id) {
+    const o = iv.here.find(x => x.id === id && x.ed);
+    if (o && _ivEdWarned !== id + o.dev) { _ivEdWarned = id + o.dev; ivToast(`${ivE(o.me || 'Someone')} is editing this piece too. Whoever saves a box first keeps it; the other is told.`, { ms: 9000 }); }
+  }
+  if (sig === _ivHereSig) return;
+  _ivHereSig = sig;
+  if (!ivLiveTyping()) {
+    if (document.activeElement && document.activeElement.id === 'iv-q') iv._refocus = true;   // keep the search box typing
+    ivRender(); if (t && t.v === 'item') ivRenderOv();
+  }
+}
+function ivHereNames(filter) {
+  const seen = {}, out = [];
+  (iv.here || []).filter(filter).forEach(x => { const n = x.me || 'Someone'; if (!seen[n]) { seen[n] = 1; out.push(n); } });
+  return out;
+}
+function ivHereLine() {
+  const n = ivHereNames(x => x.at === 'inventory' || x.at === 'drops' || x.at === 'storagemap');
+  return n.length ? ' · <span class="iv-here">Also here: ' + ivE(n.join(', ')) + '</span>' : '';
+}
+function ivHerePill(id) {
+  const ed = ivHereNames(x => x.id === id && x.ed), op = ivHereNames(x => x.id === id && !x.ed && ed.indexOf(x.me || 'Someone') < 0);
+  if (!ed.length && !op.length) return '';
+  return `<div class="iv-herepill">${ed.length ? ivE(ed.join(', ')) + (ed.length > 1 ? ' are' : ' is') + ' editing this' : ivE(op.join(', ')) + (op.length > 1 ? ' have' : ' has') + ' this open'}</div>`;
+}
+setInterval(ivLiveTick, IV_LIVE_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(ivLiveTick, 300); });
 function ivDrops() { return iv.scope === 'drops'; }
 function ivAll() { const d = ivDrops(); return allItems.filter(i => !!i.drop === d); }
 function ivGroupOf(i) { return i.drop ? (i.kind || 'No kind') : (i.category || 'No category'); }
@@ -16693,6 +16794,7 @@ function ivApply(d, src) {
   if (d.dropSettings) iv.dset = d.dropSettings;
   iv.writesOn = !!d.writesOn;
   if (d.version) iv.version = d.version;
+  iv.rev = typeof d.rev === 'number' ? d.rev : null;   // the Sheet's change number (inv-11); a cached copy has none
   iv.src = src; iv.loaded = true; iv.err = ''; iv.syncedAt = Date.now();
   ivReplayOutbox();
 }
@@ -16785,6 +16887,7 @@ async function ivPost(body) {
   if (url && iv.src !== 'csv') {
     const r = await fetch(url, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: CORRECT_PIN }, body)) });
     const res = await r.json();
+    ivSawRev(res);
     // Saving still switched off in the inventory script: check in/out and
     // paints keep going the old way, so nothing stops working meanwhile.
     if (!(res && res.readOnly && /^(checkInOut|savePaint|deletePaint)$/.test(body.action))) return res;
@@ -16881,7 +16984,7 @@ function ivRender() {
   const cats = ivCategories().filter(c => ivAll().some(i => ivGroupOf(i) === c));
   const top = `
     <div class="iv-top">
-      <div class="iv-title"><b>${ivDrops() ? 'Drops' : 'Set Piece Catalogue'}</b><small>${ivE(sub)}</small></div>
+      <div class="iv-title"><b>${ivDrops() ? 'Drops' : 'Set Piece Catalogue'}</b><small>${ivE(sub)}${ivHereLine()}</small></div>
       ${ivDrops() ? '' : `<button class="iv-btn iv-desk-only" onclick="ivOpen({v:'outnow'})">Out now <span class="iv-badge${late.length ? ' late' : ''}">${out.length}${late.length ? ' · ' + late.length + ' late' : ''}</span></button>`}
       <button class="iv-btn iv-desk-only" onclick="ivOpenScan()">Scan</button>
       ${ivDrops() ? `<button class="iv-btn iv-desk-only" onclick="ivOpenRack()">Map</button>` : ''}
@@ -16912,7 +17015,9 @@ function ivRender() {
   else if (iv.wide) body = ivDeskBody(list, out, late, cats);
   else body = ivPhoneBody(list, out, late);
 
+  const pane0 = root.querySelector('.iv-pane'), paneTop = pane0 ? pane0.scrollTop : 0, paneId = iv.detail;
   root.innerHTML = top + body + ivSelBar();
+  if (paneTop && paneId === iv.detail) { const p1 = root.querySelector('.iv-pane'); if (p1) p1.scrollTop = paneTop; }   // a redraw (someone else's save) keeps your place
   if (iv._refocus) { const q = document.getElementById('iv-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } iv._refocus = false; }
 }
 
@@ -17149,7 +17254,7 @@ function ivItemHTML(i, inPane) {
   return `
     <div class="iv-hero${big ? '' : i.drop ? ' none' : ' nophoto'}">${big ? `<img src="${ivE(big)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<button class="iv-btn sm" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.photo} Add a photo</button>`}
       ${inPane ? '' : `<button class="iv-ib l" aria-label="Back to inventory" onclick="ivClose()">${IV_ICON.back}</button>`}
-      ${big ? ivPhBar(i) : ''}</div>
+      ${big ? ivPhBar(i) : ''}${ivHerePill(i.assetId)}</div>
     ${i.drop ? ivDropInfoHTML(i, set, late, loanBox) : ivSetInfoHTML(i, set, late, loanBox, histHTML)}
     <div class="iv-actions"${inPane ? ' style="position:sticky;bottom:0"' : ''}>
       ${i.drop ? '' : `<button class="iv-btn big" onclick="ivOpenEdit(${ivJ(i.assetId)})">${IV_ICON.edit} Edit</button>`}<button class="iv-btn big" onclick="ivOpenLabels(false, [${ivJ(i.assetId)}])">Label</button>${i.drop ? `<button class="iv-btn big" onclick="ivStartMove(${ivJ(i.assetId)})">Move</button><button class="iv-btn big pri grow" onclick="ivOpenEdit(${ivJ(i.assetId)})">Edit</button>` : ''}${actions}
@@ -27406,6 +27511,7 @@ function whLoad(cb) {
     let v = d && d.value;
     if (typeof v === 'string' && v) { try { v = JSON.parse(v); } catch (e) { v = null; } }
     _wh = (v && Array.isArray(v.spots)) ? whMigrate(v) : whCopy(WH_DEFAULT);
+    _whBase = whCopy(_wh);
     _whLoaded = true; _whFailed = false;
     try { localStorage.setItem('mmt_warehousemap', JSON.stringify(_wh)); } catch (e) {}
     done();
@@ -27485,12 +27591,144 @@ function whMigrate6(v) {
   v.v = 6;
   return v;
 }
+// ── Saving the map when several people edit it ──
+// The map is one record in the Sheet. A save doesn't send this device's whole
+// copy over the top: it fetches the Sheet's newest copy, puts only what was
+// changed here on top of it (spot by spot, section by section, box by box),
+// saves that, then reads it back. If someone else's save landed in between and
+// this device's changes aren't in the Sheet's copy, it does it again. While the
+// Storage Map is on screen, other people's edits are fetched every few seconds.
+var _whChecks = [], _whBase = null, _whChain = Promise.resolve(), _whFlushT = 0, _whRetryT = 0, _whWarned = false, _whPushing = false, _whLiveAt = 0;
+function whCanon(o) {
+  if (Array.isArray(o)) return '[' + o.map(whCanon).join(',') + ']';
+  if (o && typeof o === 'object') return '{' + Object.keys(o).filter(k => o[k] !== undefined && k !== 'updated' && k !== 'sv').sort().map(k => JSON.stringify(k) + ':' + whCanon(o[k])).join(',') + '}';
+  return JSON.stringify(o === undefined ? null : o);
+}
+function whSame(a, b) { return whCanon(a) === whCanon(b); }
+// b: the copy this device started from; m: this device's copy; l: the Sheet's newest.
+function whMergeObj(b, m, l, lists, tw) {
+  const out = {}, keys = {};
+  [l, m, b].forEach(o => Object.keys(o || {}).forEach(k => { keys[k] = 1; }));
+  Object.keys(keys).forEach(k => {
+    const bv = b ? b[k] : undefined, mv = m ? m[k] : undefined, lv = l ? l[k] : undefined;
+    // changed here: this device's; otherwise the Sheet's. tw (putting back a lost
+    // save): a box someone has since changed to something new keeps theirs.
+    const v = lists && k in lists ? whMergeList(bv, mv, lv, lists[k], tw) : whSame(mv, bv) ? lv : tw && !whSame(lv, bv) ? lv : mv;
+    if (v !== undefined) out[k] = whCopy(v);
+  });
+  return out;
+}
+function whMergeList(b, m, l, sub, tw) {
+  if (!Array.isArray(m) && !Array.isArray(l)) return whSame(m, b) ? l : tw && !whSame(l, b) ? l : m;
+  b = Array.isArray(b) ? b : []; m = Array.isArray(m) ? m : []; l = Array.isArray(l) ? l : [];
+  const byId = a => { const o = {}; a.forEach(x => { if (x && x.id != null) o[x.id] = x; }); return o; };
+  const B = byId(b), M = byId(m), L = byId(l);
+  const order = l.filter(x => x && x.id != null).map(x => x.id).concat(m.filter(x => x && x.id != null && !(x.id in L)).map(x => x.id));
+  const out = [];
+  order.forEach(id => {
+    const bx = B[id], mx = M[id], lx = L[id];
+    let v;
+    if (mx === undefined) v = bx !== undefined && whSame(lx, bx) ? undefined : lx;        // removed here (kept if someone changed it meanwhile)
+    else if (lx === undefined) v = bx !== undefined && (tw || whSame(mx, bx)) ? undefined : mx;   // removed there (kept if changed here)
+    else if (whSame(mx, bx)) v = lx;
+    else if (whSame(lx, bx) || whSame(lx, mx)) v = mx;
+    else v = whMergeObj(bx, mx, lx, sub, tw);                                              // both changed it: box by box
+    if (v !== undefined) out.push(v);
+  });
+  return out;
+}
+function whMergeMap(b, m, l, tw) { return whMergeObj(b, m, l, { spots: { secs: null } }, tw); }
+function whGetLatest() {
+  return new Promise((ok, fail) => jsonp(SCRIPT_URL + '?action=getKV&key=warehousemap&_=' + Date.now(), d => {
+    if (!d || d.success === false) { fail(new Error('no answer')); return; }
+    let v = d.value;
+    if (typeof v === 'string' && v) { try { v = JSON.parse(v); } catch (e) { v = null; } }
+    ok(v && Array.isArray(v.spots) ? whMigrate(v) : null);
+  }, () => fail(new Error('no answer'))));
+}
 function whSave() {
   if (!_whLoaded) { toast('The map has not loaded from the Sheet yet. Try again in a moment'); return false; }
   try { localStorage.setItem('mmt_warehousemap', JSON.stringify(_wh)); } catch (e) {}
-  kvSave('warehousemap', () => Object.assign({}, _wh, { updated: new Date().toISOString() }), 'Warehouse map');
+  clearTimeout(_whFlushT); _whFlushT = setTimeout(whFlush, 300);
   return true;
 }
+function whFlush() {
+  clearTimeout(_whRetryT);
+  _whChain = _whChain.then(() => whPush(0)).then(() => {
+    if (_whWarned) { _whWarned = false; toast('Warehouse map saved to the Sheet'); }
+  }, err => {
+    if (err && err.tooBig) { toast('The warehouse map is too big for the Sheet. It is kept on this device.'); return; }
+    if (!_whWarned) { _whWarned = true; toast('Warehouse map not saved yet: no signal. Kept on this device; trying again.'); }
+    _whRetryT = setTimeout(whFlush, 8000);
+  });
+}
+function whPush(n) {
+  if (!_whBase || whSame(_wh, _whBase)) return Promise.resolve();   // nothing changed here
+  const mine = whCopy(_wh), base = whCopy(_whBase);
+  _whPushing = true;
+  return whGetLatest().then(latest => {
+    const merged = latest ? whMergeMap(base, mine, latest) : mine;
+    merged.updated = new Date().toISOString(); merged.sv = Math.random().toString(36).slice(2, 10);
+    return kvSend('warehousemap', merged).then(() => whGetLatest()).then(back => {
+      // This device's changes must be in the Sheet's copy now; if a save from
+      // somewhere else landed on top without them, go again (a few times).
+      if (back && !whSame(whMergeMap(base, mine, back), back) && n < 4) { _whPushing = false; return whPush(n + 1); }
+      const fresh = back || merged;
+      _wh = whMergeMap(mine, _wh, fresh);   // anything changed here during the save stays on top
+      _whBase = whCopy(fresh);
+      try { localStorage.setItem('mmt_warehousemap', JSON.stringify(_wh)); } catch (e) {}
+      _whPushing = false;
+      // Another device's save that started before this one landed can still
+      // arrive after the read-back. Look again in a few seconds.
+      _whChecks.push({ base, mine, until: Date.now() + 20000 });
+      setTimeout(whVerify, 5000); setTimeout(whVerify, 12000);
+      if (!whSame(_wh, _whBase)) whFlush();
+      else if (currentTab === 'storagemap' && !whTyping()) { try { renderStorageMap(); } catch (e) {} }
+    });
+  }).catch(err => { _whPushing = false; throw err; });
+}
+function whVerify() {
+  if (!_whChecks.length) return;
+  if (_whPushing) { setTimeout(whVerify, 2000); return; }
+  whGetLatest().then(latest => {
+    if (!latest || _whPushing) return;
+    let fixed = latest;
+    _whChecks.forEach(c => { fixed = whMergeMap(c.base, c.mine, fixed, true); });   // put back only what was lost
+    const now = Date.now(); _whChecks = _whChecks.filter(c => c.until > now);
+    if (whSame(fixed, latest)) {   // all there: take in anyone else's edits
+      if (!whSame(latest, _whBase)) { _wh = whMergeMap(_whBase, _wh, latest); _whBase = whCopy(latest); if (currentTab === 'storagemap' && !whTyping()) { try { renderStorageMap(); } catch (e) {} } }
+      return;
+    }
+    _wh = whMergeMap(_whBase, _wh, fixed);   // unsaved edits here stay on top
+    _whBase = whCopy(latest);
+    try { localStorage.setItem('mmt_warehousemap', JSON.stringify(_wh)); } catch (e) {}
+    whFlush();
+  }, () => { setTimeout(whVerify, 5000); });
+}
+function whTyping() {
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#tab-storagemap, #iv-ov'));
+}
+// Someone else's map edits, while the map is on screen (or the spot picker is open).
+function whLiveTick() {
+  if (document.hidden || !_whLoaded || _whPushing || Date.now() - _whLiveAt < 3000) return;
+  const picking = typeof ivTop === 'function' && ivTop() && ivTop().v === 'whpick';
+  if (currentTab !== 'storagemap' && !picking) return;
+  if (whTyping()) return;
+  _whLiveAt = Date.now();
+  whGetLatest().then(latest => {
+    if (!latest || _whPushing || whTyping() || whSame(latest, _whBase)) return;
+    _wh = whMergeMap(_whBase, _wh, latest);   // changes made here and not saved yet stay
+    _whBase = whCopy(latest);
+    try { localStorage.setItem('mmt_warehousemap', JSON.stringify(_wh)); } catch (e) {}
+    if (currentTab === 'storagemap') { try { renderStorageMap(); } catch (e) {} }
+    if (picking && ivTop() && ivTop().v === 'whpick') ivRenderOv();
+    if (!whSame(_wh, _whBase)) whFlush();
+  }, () => {});
+}
+setInterval(whLiveTick, 6000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(whLiveTick, 500); });
+
 function whSpots() { return (_wh || WH_DEFAULT).spots; }
 function whStore() { return whSpots().filter(s => s.kind !== 'fixed'); }
 function whSpot(id) { return whSpots().find(s => s.id === id) || null; }
