@@ -1664,7 +1664,15 @@ select.iv-chip { appearance: none; -webkit-appearance: none; padding-right: 28px
 .iv-selbar .iv-btn.pri { background: #7b72e0 !important; color: #fff !important; }
 
 /* desk layout */
-.iv-wide .iv-body { display: grid; grid-template-columns: 210px minmax(0, 1fr) 360px; align-items: start; min-height: calc(100vh - 140px); }
+.iv-wide .iv-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; min-height: calc(100vh - 140px); }
+.iv-wide.iv-roomy .iv-body.haspane { grid-template-columns: 210px minmax(0, 1fr) 360px; }
+.iv-pane-top, .iv-pscrim { display: none; }
+/* not enough room beside the list: the piece slides in from the right, over it */
+.iv-wide:not(.iv-roomy) .iv-pane { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 92vw); max-height: none; z-index: 950; border-left: 1px solid var(--border); box-shadow: -12px 0 40px rgba(0,0,0,.25); animation: ivSlide .18s ease-out; }
+.iv-wide:not(.iv-roomy) .iv-pscrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 949; }
+.iv-wide:not(.iv-roomy) .iv-pane-top { display: flex; justify-content: flex-end; padding: 10px 12px; position: sticky; top: 0; z-index: 3; background: var(--surface); border-bottom: 1px solid var(--border); }
+@keyframes ivSlide { from { transform: translateX(30px); opacity: .5; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .iv-wide:not(.iv-roomy) .iv-pane { animation: none; } }
 .iv-wide .iv-body.iv-dbody { grid-template-columns: 170px minmax(0, 1fr); }
 .iv-wide .iv-body.iv-dbody.noside { grid-template-columns: minmax(0, 1fr); }
 .iv-dbody .iv-side { padding: 10px 6px; }
@@ -7916,7 +7924,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.08 v1 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v1 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -16813,11 +16821,19 @@ function ivFiltered() {
   }).sort(ivSortFn());
 }
 
+function ivRoomW() { const r = document.getElementById('iv-app'); return (r && r.clientWidth) || window.innerWidth; }
+function ivClosePane() { iv.detail = ''; ivRender(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && iv.detail && !iv.roomy && !(iv.stack && iv.stack.length)) ivClosePane(); });
 function ivRender() {
   const root = document.getElementById('iv-app');
   if (!root) return;
-  iv.wide = window.innerWidth >= 900;
+  // Laid out by the room the catalogue actually has (the app's side menu takes some):
+  // a list with filters from 640 px; the piece beside the list only from 1000 px,
+  // otherwise it slides in over the list and closes again.
+  const roomW = ivRoomW();
+  iv.wide = roomW >= 640; iv.roomy = roomW >= 1000;
   root.classList.toggle('iv-wide', iv.wide);
+  root.classList.toggle('iv-roomy', iv.roomy);
   const out = ivAll().filter(ivIsOut), late = out.filter(ivIsLate);
   const synced = iv.syncedAt ? (Math.round((Date.now() - iv.syncedAt) / 60000) < 1 ? 'just now' : Math.round((Date.now() - iv.syncedAt) / 60000) + ' min ago') : '';
   const sub = iv.loading && !iv.loaded ? 'loading…' : ivAll().length + (ivDrops() ? ' drop' : ' item') + (ivAll().length === 1 ? '' : 's') + (synced ? ' · synced ' + synced : '') + (iv.loading ? ' · refreshing…' : '');
@@ -16923,13 +16939,13 @@ function ivDeskBody(list, out, late, cats) {
     return `<div class="iv-body iv-dbody ${ivDropPrefs().side ? '' : 'noside'} v-${v}">${ivDropPrefs().side ? sideHTML : ''}<div>${bar}${body}</div></div>`;
   }
   const it = iv.detail && ivItem(iv.detail);
-  const pane = `<div class="iv-pane">${it ? ivItemHTML(it, true) : '<div class="iv-empty">Pick an item to see it here.</div>'}</div>`;
+  const pane = it ? `<div class="iv-pscrim" onclick="ivClosePane()"></div><div class="iv-pane" role="dialog" aria-label="${ivE(it.name)}"><div class="iv-pane-top"><button class="iv-btn sm" onclick="ivClosePane()">✕ Close</button></div>${ivItemHTML(it, true)}</div>` : '';
   const pv = ivPView();
   const bar = `<div class="iv-dbar"><span class="iv-hint" style="margin:0"><b>${list.length}</b> shown${iv.spot ? ' · in ' + ivE(ivSpotLabel(iv.spot)) + ` <button class="iv-btn ghost sm" onclick="iv.spot='';ivRender()">Clear</button>` : ''}</span><span style="flex:1"></span>
     <select class="iv-chip" aria-label="Order" onchange="ivViewSet('order',this.value)">${Object.keys(IV_ORDERS).map(k => `<option value="${k}"${ivOrder() === k ? ' selected' : ''}>${IV_ORDERS[k]}</option>`).join('')}</select>
     <button class="iv-chip${pv === 'grid' ? ' on' : ''}" onclick="ivViewSet('pview','grid')">Grid</button><button class="iv-chip${pv === 'list' ? ' on' : ''}" onclick="ivViewSet('pview','list')">List</button></div>`;
   const mid = pv === 'list' && list.length ? `<div class="iv-list iv-dlist">${ivSectioned(list)}</div>` : cards;
-  return `<div class="iv-body">${sideHTML}<div>${bar}${mid}</div>${pane}</div>`;
+  return `<div class="iv-body${it ? ' haspane' : ''}">${sideHTML}<div>${bar}${mid}</div>${pane}</div>`;
 }
 
 function ivDropPrefs() { try { return Object.assign({ side: true, view: 's' }, JSON.parse(localStorage.getItem('mmt_drops_prefs') || '{}')); } catch (e) { return { side: true, view: 's' }; } }
@@ -16962,7 +16978,7 @@ function ivToggleSel(id) { if (iv.sel.has(id)) iv.sel.delete(id); else iv.sel.ad
 let _ivResizeT = null;
 window.addEventListener('resize', () => {
   clearTimeout(_ivResizeT);
-  _ivResizeT = setTimeout(() => { if ((window.innerWidth >= 900) !== iv.wide && document.getElementById('iv-app')) { ivRender(); ivRenderOv(); } }, 150);
+  _ivResizeT = setTimeout(() => { const w = ivRoomW(); if (((w >= 640) !== iv.wide || (w >= 1000) !== !!iv.roomy) && document.getElementById('iv-app')) { ivRender(); ivRenderOv(); } }, 150);
 });
 
 // ── Item ────────────────────────────────────────────────────────────────────
