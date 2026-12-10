@@ -2883,6 +2883,8 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
   .sn-f-tick input { width: 22px; height: 22px; }
   .sn-panel-f { display: flex; align-items: center; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); }
   .sn-del { color: #b91c1c !important; }
+  .sn-keyhint { font-size: 11px; color: var(--text-muted); text-align: right; }
+  @media (max-width: 760px) { .sn-keyhint { visibility: hidden; } }
 
   @media (max-width: 760px) {
     .sn-root { height: 75vh; min-height: 460px; }
@@ -8204,7 +8206,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v6 dev</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v7 dev</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -13415,7 +13417,17 @@ function snOpenRow(gid, id, focusCol) {
 }
 function snPanelInput(col, val) { if (SN.panel) SN.panel.draft[col] = val; }
 function snPanelClose() { SN.panel = null; snRenderPanel(true); }
-function snPanelSave() {
+// Enter saves the row and opens a blank one, like moving down a row in a
+// spreadsheet; Shift+Enter is a line break; Esc closes.
+function snPanelKey(e) {
+  if (e.key === 'Escape') { e.preventDefault(); snPanelClose(); return; }
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+  const t = e.target;
+  if (t && t.tagName === 'BUTTON') return;   // Enter on a button presses that button
+  e.preventDefault();
+  snPanelSave(true);
+}
+function snPanelSave(next) {
   const p = SN.panel; if (!p) return;
   const tab = snTab(p.gid); if (!tab) { snPanelClose(); return; }
   const values = {};
@@ -13426,11 +13438,14 @@ function snPanelSave() {
     if (v !== o) values[c] = v;
   });
   const main = snMainCol(tab);
-  if (!p.id && !tab.columns.some(c => !/^(date|tick)$/.test(snKind(c)) && String(p.draft[c] || '').trim())) { snPanelClose(); return; }
-  const adding = !p.id;
+  if (!p.id && !tab.columns.some(c => !/^(date|tick)$/.test(snKind(c)) && String(p.draft[c] || '').trim())) {
+    if (next) { toast('Type something first, or press Esc to close.'); return; }
+    snPanelClose(); return;
+  }
+  const adding = !p.id || next;
   SN.panel = null;
   if (Object.keys(values).length) snChange({ action: 'saveItem', gid: p.gid, id: p.id || snNewId(), values });
-  if (adding) { snOpenRow(p.gid, '', main); toast('Added. Type the next one, or Cancel.'); return; }   // ready for the next one
+  if (adding) { snOpenRow(p.gid, '', main); toast(p.id ? 'Saved. Type the next one, or press Esc.' : 'Added. Type the next one, or press Esc.'); return; }   // ready for the next one
   snRenderPanel(true);
 }
 function snPanelDelete() {
@@ -13592,18 +13607,18 @@ function snPanelHTML() {
   if (!tab) return '';
   const fields = tab.columns.map(c => {
     const k = snKind(c), v = p.draft[c] || '';
-    const attrs = `data-col="${esc(c)}" ${k === 'tick' ? 'onchange' : 'oninput'}="snPanelInput(${esc(JSON.stringify(c))}, ${k === 'tick' ? 'this.checked ? \'x\' : \'\'' : 'this.value'})"`;
+    const attrs = `data-col="${esc(c)}" enterkeyhint="next" ${k === 'tick' ? 'onchange' : 'oninput'}="snPanelInput(${esc(JSON.stringify(c))}, ${k === 'tick' ? 'this.checked ? \'x\' : \'\'' : 'this.value'})"`;
     if (k === 'tick') return `<label class="sn-f sn-f-tick"><input type="checkbox" ${v ? 'checked' : ''} ${attrs}> ${esc(c)}</label>`;
     if (k === 'wide') return `<label class="sn-f"><span>${esc(c)}</span><textarea rows="3" ${attrs}>${esc(v)}</textarea></label>`;
     return `<label class="sn-f sn-f-short"><span>${esc(c)}</span><input ${k === 'num' ? 'inputmode="decimal"' : ''} ${k === 'date' ? 'placeholder="e.g. 12/10"' : ''} value="${esc(v)}" ${attrs}></label>`;
   }).join('');
   return `<div class="sn-scrim" onclick="snPanelClose()"></div>
-    <div class="sn-panel" role="dialog" aria-label="${p.id ? 'Edit row' : 'New row'}" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){snPanelSave()}else if(event.key==='Escape'){snPanelClose()}">
+    <div class="sn-panel" role="dialog" aria-label="${p.id ? 'Edit row' : 'New row'}" onkeydown="snPanelKey(event)">
       <div class="sn-panel-h"><b>${p.id ? 'Edit' : 'New'} · ${esc(tab.title)}</b><button class="hub-btn sm" onclick="snPanelClose()">✕</button></div>
       <div class="sn-panel-b">${fields}</div>
       <div class="sn-panel-f">
         ${p.id ? `<button class="hub-btn sm sn-del" onclick="snPanelDelete()">Delete</button>` : ''}
-        <span class="sp"></span>
+        <span class="sp sn-keyhint">Enter: save &amp; next row · Shift+Enter: new line</span>
         <button class="hub-btn sm" onclick="snPanelClose()">Cancel</button>
         <button class="hub-btn sm primary" onclick="snPanelSave()">${p.id ? 'Save' : 'Add'}</button>
       </div>
