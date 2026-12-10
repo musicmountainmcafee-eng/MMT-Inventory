@@ -1666,6 +1666,8 @@ select.iv-chip { appearance: none; -webkit-appearance: none; padding-right: 28px
 /* desk layout */
 .iv-wide .iv-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; min-height: calc(100vh - 140px); }
 .iv-wide.iv-roomy .iv-body.haspane { grid-template-columns: 210px minmax(0, 1fr) 360px; }
+.iv-wide .iv-body.noside:not(.iv-dbody) { grid-template-columns: minmax(0, 1fr); }
+.iv-wide.iv-roomy .iv-body.noside.haspane { grid-template-columns: minmax(0, 1fr) 360px; }
 .iv-pane-top, .iv-pscrim { display: none; }
 /* not enough room beside the list: the piece slides in from the right, over it */
 .iv-wide:not(.iv-roomy) .iv-pane { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 92vw); max-height: none; z-index: 950; border-left: 1px solid var(--border); box-shadow: -12px 0 40px rgba(0,0,0,.25); animation: ivSlide .18s ease-out; }
@@ -7838,7 +7840,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v1</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v2</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -16503,11 +16505,12 @@ function ivDeskBody(list, out, late, cats) {
   const it = iv.detail && ivItem(iv.detail);
   const pane = it ? `<div class="iv-pscrim" onclick="ivClosePane()"></div><div class="iv-pane" role="dialog" aria-label="${ivE(it.name)}"><div class="iv-pane-top"><button class="iv-btn sm" onclick="ivClosePane()">✕ Close</button></div>${ivItemHTML(it, true)}</div>` : '';
   const pv = ivPView();
-  const bar = `<div class="iv-dbar"><span class="iv-hint" style="margin:0"><b>${list.length}</b> shown${iv.spot ? ' · in ' + ivE(ivSpotLabel(iv.spot)) + ` <button class="iv-btn ghost sm" onclick="iv.spot='';ivRender()">Clear</button>` : ''}</span><span style="flex:1"></span>
+  const sideOn = (iv.v_side || ivViewPrefs().side) !== 'hide', nOn = (iv.status && iv.status !== 'all' ? 1 : 0) + (iv.cat ? 1 : 0) + (iv.spot ? 1 : 0);
+  const bar = `<div class="iv-dbar"><button class="iv-btn sm" onclick="ivViewSet('side', ${sideOn ? "'hide'" : "'show'"})">${sideOn ? '‹ Hide filters' : 'Show filters' + (nOn ? ' (' + nOn + ' on)' : '')}</button><span class="iv-hint" style="margin:0"><b>${list.length}</b> shown${iv.spot ? ' · in ' + ivE(ivSpotLabel(iv.spot)) + ` <button class="iv-btn ghost sm" onclick="iv.spot='';ivRender()">Clear</button>` : ''}</span><span style="flex:1"></span>
     <select class="iv-chip" aria-label="Order" onchange="ivViewSet('order',this.value)">${Object.keys(IV_ORDERS).map(k => `<option value="${k}"${ivOrder() === k ? ' selected' : ''}>${IV_ORDERS[k]}</option>`).join('')}</select>
     <button class="iv-chip${pv === 'grid' ? ' on' : ''}" onclick="ivViewSet('pview','grid')">Grid</button><button class="iv-chip${pv === 'list' ? ' on' : ''}" onclick="ivViewSet('pview','list')">List</button></div>`;
   const mid = pv === 'list' && list.length ? `<div class="iv-list iv-dlist">${ivSectioned(list)}</div>` : cards;
-  return `<div class="iv-body${it ? ' haspane' : ''}">${sideHTML}<div>${bar}${mid}</div>${pane}</div>`;
+  return `<div class="iv-body${it ? ' haspane' : ''}${sideOn ? '' : ' noside'}">${sideOn ? sideHTML : ''}<div>${bar}${mid}</div>${pane}</div>`;
 }
 
 function ivDropPrefs() { try { return Object.assign({ side: true, view: 's' }, JSON.parse(localStorage.getItem('mmt_drops_prefs') || '{}')); } catch (e) { return { side: true, view: 's' }; } }
