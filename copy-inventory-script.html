@@ -64,11 +64,11 @@ ol li{margin:6px 0}h3{margin-top:28px}</style></head>
  */
 const SHEET_ID  = '1ZC6eyjym1wLtPNG9G_rNFP_Txke1-VJtt7mrPsL0WOA';
 const WRITES_ON = true;   // saving is on (switched on 10.16)
-const VERSION   = 'inv-11';   // inv-N: self-update only moves to a higher N
+const VERSION   = 'inv-12';   // inv-N: self-update only moves to a higher N
 // The dashboard PIN. Change it here and in the dashboard together.
 const STAFF_KEY = '1483';
 
-const TAB = { inv: 'Inventory', log: 'Form_Responses', added: 'New_Assets', paint: 'Paint_Library', prefix: 'Prefix_Table', photos: 'Item_Photos', drops: 'Drop Inventory', loans: 'Item_Loans' };
+const TAB = { act: 'Activity', inv: 'Inventory', log: 'Form_Responses', added: 'New_Assets', paint: 'Paint_Library', prefix: 'Prefix_Table', photos: 'Item_Photos', drops: 'Drop Inventory', loans: 'Item_Loans' };
 
 // The Inventory headers this script uses, by job. Each lists the spellings it
 // accepts (case and spaces at the ends don't matter).
@@ -139,13 +139,14 @@ function doGet(e) {
     // who else is here. Neither opens the Sheet, so it stays quick and cheap.
     if (p.action === 'rev') {
       if (!staffOk(p)) return out(withVer({ success: false, needKey: true, error: 'Staff PIN needed.' }), cb);
-      return out(withVer({ success: true, rev: rev_(), here: presence_(p) }), cb);
+      return out(withVer({ success: true, rev: rev_(), act: actRev_(), here: presence_(p) }), cb);
     }
     const ss = book();
     let res;
     if (p.action === 'catalog') return out(withVer(catalog(ss, staffOk(p))), cb);
     if (p.action &amp;&amp; !staffOk(p)) return out(withVer({ success: false, needKey: true, error: 'Staff PIN needed.' }), cb);
     switch (p.action) {
+      case 'activity':  res = { success: true, act: actRev_(), items: readActivity_(ss, Math.min(400, Number(p.n) || 200)) }; break;
       case 'all':       res = { success: true, rev: rev_(), items: readItems(ss), removed: readItems(ss, true), history: readHistory(ss), paints: readPaints(ss), prefixes: readPrefixes(ss), nextId: nextAssetId(ss), dropSettings: dropSettings(ss) }; break;
       case 'inventory': res = { success: true, items: readItems(ss) }; break;
       case 'history':   res = { success: true, history: readHistory(ss) }; break;
@@ -179,7 +180,10 @@ function doPost(e) {
     const res = run_(ss, data);
     // Every save moves the change number on (inside the lock, so two saves
     // never get the same one); open dashboards see it and fetch the changes.
-    if (res &amp;&amp; res.success) { try { res.rev = bumpRev_(); } catch (e) {} }
+    if (res &amp;&amp; res.success &amp;&amp; data.action !== 'logActivity') {
+      try { res.rev = bumpRev_(); } catch (e) {}
+      try { actForSave_(ss, data, res); } catch (e) {}   // the change log never stops a save
+    }
     if (rq &amp;&amp; res &amp;&amp; res.success) {
       let txt = JSON.stringify(res);
       if (txt.length &gt; 90000) txt = JSON.stringify({ success: true, assetId: res.assetId, tagId: res.tagId, updated: res.updated, skipped: res.skipped, slim: true });
@@ -196,6 +200,7 @@ function doPost(e) {
 function run_(ss, data) {
   {
     switch (data.action) {
+      case 'logActivity': return logActivity_(ss, data);
       case 'removeAsset': return removeAsset(ss, data);
       case 'restoreAsset': return restoreAsset(ss, data);
       case 'checkInOut':  return checkInOut(ss, data);
@@ -245,6 +250,94 @@ function presence_(p) {
   if (dev) list.push({ dev, me: String(p.me || '').slice(0, 40), at: String(p.at || '').slice(0, 20), id: String(p.id || '').slice(0, 30), ed: p.ed === '1' ? 1 : 0, t: now });
   try { cache.put('inv_here', JSON.stringify(list.slice(-30)), 60); } catch (e) {}
   return list.filter(x =&gt; x.dev !== dev).map(x =&gt; ({ dev: x.dev, me: x.me, at: x.at, id: x.id, ed: x.ed, ago: Math.round((now - x.t) / 1000) }));
+}
+// ── Change log (inv-12) ─────────────────────────────────────────────────────
+// The Activity tab: one plain row per change (When, Who, Area, What, Open), the
+// newest at the bottom, so it reads like a diary in the Sheet. Saves made
+// through this script log themselves; the dashboard sends its other changes
+// (storage map, to-dos, shopping) with logActivity. Kept to the last 2,500.
+function actRev_() {
+  const c = CacheService.getScriptCache();
+  let v = +(c.get('inv_act') || 0);
+  if (!v) { v = (1 + Math.floor(Math.random() * 8999)) * 1000000; try { c.put('inv_act', String(v), 21600); } catch (e) {} }
+  return v;
+}
+function actSheet_(ss) {
+  let sh = ss.getSheetByName(TAB.act);
+  if (!sh) { sh = ss.insertSheet(TAB.act); sh.getRange(1, 1, 1, 5).setValues([['When', 'Who', 'Area', 'What', 'Open']]); sh.setFrozenRows &amp;&amp; sh.setFrozenRows(1); }
+  return sh;
+}
+function actAdd_(ss, rows) {   // inside the script lock
+  rows = (rows || []).filter(r =&gt; r &amp;&amp; str(r.what));
+  if (!rows.length) return 0;
+  const sh = actSheet_(ss), now = new Date();
+  const vals = rows.slice(0, 20).map(r =&gt; [now, str(r.who).slice(0, 60) || 'Someone', str(r.area).slice(0, 30), str(r.what).slice(0, 300), str(r.open).slice(0, 120)]);
+  sh.getRange(sh.getLastRow() + 1, 1, vals.length, 5).setValues(vals);
+  const n = sh.getLastRow();
+  if (n &gt; 3000 &amp;&amp; sh.deleteRows) sh.deleteRows(2, n - 2501);
+  CacheService.getScriptCache().put('inv_act', String(actRev_() + 1), 21600);
+  return vals.length;
+}
+function readActivity_(ss, n) {
+  const sh = ss.getSheetByName(TAB.act); if (!sh) return [];
+  const last = sh.getLastRow(); if (last &lt; 2) return [];
+  const from = Math.max(2, last - n + 1);
+  return sh.getRange(from, 1, last - from + 1, 5).getValues().reverse().map(r =&gt; ({
+    when: isDate(r[0]) ? r[0].toISOString() : str(r[0]), who: str(r[1]), area: str(r[2]), what: str(r[3]), open: str(r[4]) }));
+}
+function logActivity_(ss, d) {
+  const by = str(d.by);
+  const n = actAdd_(ss, (d.entries || []).map(e =&gt; ({ who: by, area: e.area, what: e.what, open: e.open })));
+  return { success: true, logged: n };
+}
+// What a save through this script did, in words.
+function actForSave_(ss, d, res) {
+  const who = str(d.by) || str(d.staffName) || str(d.staff) || '';
+  const cache = {};
+  const nameOf = id =&gt; {
+    id = str(id); if (!id) return '';
+    const k = isDropId(id) ? 'drop' : 'inv';
+    if (!cache[k]) cache[k] = tableFor(ss, id);
+    const t = cache[k]; if (!t || !t.sh) return id;
+    const row = findRow(t.values, t.c, id);
+    return row &gt; -1 &amp;&amp; t.c.name &gt; -1 ? (str(t.values[row][t.c.name]) || id) : id;
+  };
+  const list = ids =&gt; { const ns = ids.map(nameOf); return ns.length &gt; 3 ? ns.slice(0, 3).join(', ') + ' and ' + (ns.length - 3) + ' more' : ns.length === 2 ? ns.join(' and ') : ns.join(', '); };
+  const areaOf = id =&gt; isDropId(id) ? 'Drops' : 'Set pieces';
+  const openOf = id =&gt; (isDropId(id) ? 'drops:' : 'inventory:') + str(id);
+  const rows = [];
+  const add = (area, what, open) =&gt; rows.push({ who, area, what, open });
+  const A = d.action;
+  if (A === 'checkInOut') {
+    const ids = (res.updated || []).map(str).filter(Boolean); if (!ids.length) return;
+    const q = d.qty || {};
+    const named = ids.map(id =&gt; (q[id] &amp;&amp; Number(q[id]) &gt; 0 ? q[id] + ' × ' : '') + nameOf(id));
+    const txt = named.length &gt; 3 ? named.slice(0, 3).join(', ') + ' and ' + (named.length - 3) + ' more' : named.length === 2 ? named.join(' and ') : named.join(', ');
+    if (str(d.status).toUpperCase() === 'OUT') add(areaOf(ids[0]), 'checked out ' + txt + (str(d.who) ? ' to ' + str(d.who) : ''), openOf(ids[0]));
+    else add(areaOf(ids[0]), 'checked in ' + txt, openOf(ids[0]));
+  } else if (A === 'addAsset' || A === 'addDrop') {
+    const id = str(res.assetId); add(areaOf(id), 'added ' + (nameOf(id) || str(d.name)), openOf(id));
+  } else if (A === 'editAsset') {
+    const ch = (res.changed || []); if (!ch.length) return;
+    const id = str(d.assetId), f = d.fields || {}, nm = nameOf(id);
+    const words = { name: 'the name', category: 'the category', subcategory: 'the category', location: 'the spot', quantity: 'how many', rental: 'the rental value', replacement: 'the replacement cost',
+      notes: 'the notes', photo: 'the photo', notForRent: 'for rent', size: 'the size', description: 'the renter description', dropNo: 'the drop number', kind: 'the kind', cats: 'the categories', shows: 'the shows' };
+    if (ch.length === 1 &amp;&amp; ch[0] === 'location') add(areaOf(id), 'moved ' + nm + ' to ' + (str(f.location) || 'no spot'), openOf(id));
+    else if (ch.length === 1 &amp;&amp; ch[0] === 'name') add(areaOf(id), 'renamed ' + (str((d.base || {}).name) || 'a piece') + ' to ' + nm, openOf(id));
+    else {
+      const w = []; ch.forEach(k =&gt; { const x = words[k] || k; if (w.indexOf(x) &lt; 0) w.push(x); });
+      add(areaOf(id), 'changed ' + (w.length &gt; 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]) + ' on ' + nm, openOf(id));
+    }
+  } else if (A === 'removeAsset') add(areaOf(d.assetId), 'removed ' + nameOf(d.assetId), openOf(d.assetId));
+  else if (A === 'restoreAsset') add(areaOf(d.assetId), 'brought back ' + nameOf(d.assetId), openOf(d.assetId));
+  else if (A === 'setPhotos') add(areaOf(d.assetId), 'updated the photos of ' + nameOf(d.assetId), openOf(d.assetId));
+  else if (A === 'bulkEditDrops') { const ids = (d.ids || d.assetIds || []).map(str); add('Drops', 'edited ' + (ids.length ? list(ids) : 'several drops'), 'drops:'); }
+  else if (A === 'importDrops') add('Drops', 'imported drops from the Drop Chart', 'drops:');
+  else if (A === 'dropSettings') add('Drops', 'changed the drop settings', 'drops:');
+  else if (A === 'renameDropValue') add('Drops', 'renamed ' + str(d.from) + ' to ' + str(d.to) + ' in drops', 'drops:');
+  else if (A === 'savePaint') add('Paint', 'saved paint ' + str((d.paint || d).name), 'inventory:');
+  else if (A === 'deletePaint') add('Paint', 'deleted a paint colour', 'inventory:');
+  actAdd_(ss, rows);
 }
 function staffOk(p) { return !STAFF_KEY || String((p &amp;&amp; p.key) || '') === STAFF_KEY; }
 function withVer(res) { res.writesOn = WRITES_ON; res.version = VERSION; return res; }
@@ -1236,5 +1329,5 @@ function deletePaint(ss, d) {
 <script>function cp(id){const t=document.getElementById(id);t.select();t.setSelectionRange(0,t.value.length);
 const done=()=>{document.getElementById(id+'-ok').textContent='Copied ('+t.value.length.toLocaleString()+' characters)';};
 (navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(done,()=>{document.execCommand('copy');done();});}</script>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.09 v1</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v1</div>
 </body></html>
