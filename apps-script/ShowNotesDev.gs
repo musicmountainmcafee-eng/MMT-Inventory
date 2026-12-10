@@ -1,5 +1,5 @@
 /**
- * MMT Show Notes — DEV backend   (10.14 v3)
+ * MMT Show Notes — backend   (12.10 v1)
  *
  * A standalone Apps Script project. It does NOT touch the live dashboard
  * backend, the live Sheet, or any existing show notes workbook. Everything it
@@ -35,11 +35,19 @@
  *   whose last filled cell says "ID". That column is hidden; it lets the page
  *   find a row again after you sort or insert rows in Sheets. Rows typed in
  *   Sheets get an ID the next time the page loads that show.
+ *
+ * SHOW NOTES SHEETS (12.10 v1)
+ *   It also opens the show notes Sheets the dashboard makes from the template
+ *   ("Create notes"): a Home tab whose A1 says SHOW NOTES, then list tabs with
+ *   a "← Home" bar in row 1 and headers in row 2. Only Sheets you own that look
+ *   like that can be opened. A list tab without an ID column gets one (hidden)
+ *   the first time the dashboard reads it. Home's label/value rows are read and
+ *   written by label (getBook returns them; setHome writes one).
  */
 
-var VERSION = '10.14 v3';
-var BUILD_NO = 3;          // bump on every backend change; self-update only moves up
-var API_LEVEL = 2;
+var VERSION = '12.10 v1';
+var BUILD_NO = 4;          // bump on every backend change; self-update only moves up
+var API_LEVEL = 3;
 var SOURCE_URLS = [
   'https://api.github.com/repos/musicmountainmcafee-eng/MMT-Inventory/contents/apps-script/ShowNotesDev.gs?ref=main',
   'https://raw.githubusercontent.com/musicmountainmcafee-eng/MMT-Inventory/main/apps-script/ShowNotesDev.gs'
@@ -120,9 +128,40 @@ var ACTIONS = {
 
   getBook: function (req) {
     var ss = openBook_(req.sheetId);
+    var home = homeTab_(ss);
     var tabs = ss.getSheets().filter(function (sh) { return !sh.isSheetHidden(); })
-      .map(function (sh) { return readTab_(sh); });
-    return { sheetId: ss.getId(), url: ss.getUrl(), name: ss.getName(), tabs: tabs };
+      .map(function (sh) {
+        if (home && sh.getSheetId() === home.getSheetId()) return readHome_(sh);
+        if (home) adoptTab_(sh);
+        return readTab_(sh);
+      });
+    return { sheetId: ss.getId(), url: ss.getUrl(), name: ss.getName(), tabs: tabs, kind: home ? 'template' : 'notebook' };
+  },
+
+  // Home tab: write the value next to a label (adds the label if it's missing).
+  setHome: function (req) {
+    var ss = openBook_(req.sheetId);
+    var sh = homeTab_(ss);
+    if (!sh) throw new Error('No Home tab');
+    var label = String(req.label || '').trim();
+    if (!label) throw new Error('Label is empty');
+    var fields = readHome_(sh).fields;
+    var n = Math.max(Math.min(sh.getLastRow(), 60), 1);
+    var col = sh.getRange(1, 1, n, 1).getDisplayValues();
+    var row = 0;
+    for (var r = 0; r < n; r++) if (String(col[r][0]).trim().toLowerCase() === label.toLowerCase()) { row = r + 1; break; }
+    if (!row) {
+      var lastLabel = fields.length ? fields[fields.length - 1].label : '';
+      for (var r2 = 0; r2 < n; r2++) if (String(col[r2][0]).trim() === lastLabel) row = r2 + 2;
+      if (!row) row = n + 1;
+      if (row > 1) sh.getRange(row - 1, 1, 1, 2).copyTo(sh.getRange(row, 1, 1, 2), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      sh.getRange(row, 1).setValue(cell_(label));
+    }
+    var value = req.value == null ? '' : String(req.value);
+    var cell = sh.getRange(row, 2);
+    if (/^https?:\/\/\S+$/.test(value)) cell.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(value).setLinkUrl(value).build());
+    else cell.setValue(cell_(value));
+    return {};
   },
 
   // ── tabs ──
@@ -296,7 +335,7 @@ function layout_(sh) {
     if (k > 0 && String(v[r][k]).trim().toUpperCase() === 'ID') {
       var fields = [];
       for (var f = 0; f < r; f++) {
-        if (String(v[f][0]).trim()) fields.push({ label: String(v[f][0]).trim(), value: v[f][1] || '', row: f + 1 });
+        if (String(v[f][0]).trim() && !/^←/.test(String(v[f][0]).trim())) fields.push({ label: String(v[f][0]).trim(), value: v[f][1] || '', row: f + 1 });
       }
       return { header: r + 1, idCol: k + 1, columns: v[r].slice(0, k).map(function (x, i) { return String(x).trim() || ('Column ' + (i + 1)); }), fields: fields };
     }
@@ -505,8 +544,60 @@ function uniqueTitle_(ss, title, self) {
 // by URL, so this keeps it from being used to read any other file in Drive.
 function openBook_(sheetId) {
   var ok = readIndex_().some(function (b) { return b.sheetId === sheetId; });
-  if (!ok) throw new Error('That notebook is not in the dev index');
-  return SpreadsheetApp.openById(sheetId);
+  if (ok) return SpreadsheetApp.openById(sheetId);
+  if (!/^[\w-]{20,}$/.test(String(sheetId || ''))) throw new Error('Not a notes Sheet');
+  // A show notes Sheet made from the template: owned by the person this
+  // script runs as, with a Home tab that starts with SHOW NOTES.
+  var file;
+  try { file = DriveApp.getFileById(sheetId); } catch (e) { throw new Error("Can't open that Sheet"); }
+  var me = Session.getEffectiveUser().getEmail();
+  var owner = file.getOwner();
+  if (!owner || owner.getEmail() !== me) throw new Error('That Sheet is not yours, so the dashboard won\'t open it');
+  if (file.getMimeType() !== MimeType.GOOGLE_SHEETS) throw new Error('Not a Google Sheet');
+  var ss = SpreadsheetApp.openById(sheetId);
+  if (!isNotesSheet_(ss)) throw new Error('That Sheet is not a show notes Sheet (no Home tab)');
+  return ss;
+}
+
+function homeTab_(ss) {
+  var sh = ss.getSheetByName('Home') || ss.getSheetByName('Show Info');
+  if (!sh) return null;
+  return /^show notes$/i.test(String(sh.getRange(1, 1).getDisplayValue()).trim()) ? sh : null;
+}
+function isNotesSheet_(ss) { return !!homeTab_(ss); }
+
+// Home: label in column A, value in B, from the row after the hint down to
+// the first blank label.
+function readHome_(sh) {
+  var n = Math.max(Math.min(sh.getLastRow(), 60), 1);
+  var rng = sh.getRange(1, 1, n, 2);
+  var v = rng.getDisplayValues(), rich = rng.getRichTextValues();
+  var fields = [], started = false;
+  for (var r = 2; r < n; r++) {
+    var label = String(v[r][0]).trim();
+    if (!label) { if (started) break; else continue; }
+    started = true;
+    var url = '';
+    try { url = (rich[r][1] && rich[r][1].getLinkUrl()) || ''; } catch (e) {}
+    if (!url && /^https?:\/\//.test(v[r][1])) url = v[r][1];
+    fields.push({ label: label, value: v[r][1], url: url });
+  }
+  return { gid: sh.getSheetId(), title: sh.getName(), format: 'home', fields: fields, columns: [], items: [] };
+}
+
+// A template list tab (row 1 = "← Home" bar, row 2 = headers) with no ID
+// column yet: add a hidden ID column after the last header.
+function adoptTab_(sh) {
+  if (!/^←/.test(String(sh.getRange(1, 1).getDisplayValue()).trim())) return;
+  var w = Math.max(sh.getLastColumn(), 1);
+  var head = sh.getRange(2, 1, 1, w).getDisplayValues()[0];
+  var k = -1;
+  for (var c = head.length - 1; c >= 0; c--) if (String(head[c]).trim() !== '') { k = c; break; }
+  if (k < 0 || String(head[k]).trim().toUpperCase() === 'ID') return;
+  var col = k + 2;
+  if (col > sh.getMaxColumns()) sh.insertColumnAfter(sh.getMaxColumns());
+  sh.getRange(2, col).setValue('ID');
+  sh.hideColumns(col);
 }
 
 function readIndex_() {
