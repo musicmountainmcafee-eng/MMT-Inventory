@@ -361,6 +361,13 @@ body.display.full #ident{letter-spacing:.08em;color:#A9ACBB}
 body.display.full.widewin #stage{align-items:flex-end;text-align:right;padding-right:2.5vw;padding-left:2.5vw}
 body.display.full.widewin #ident{left:auto;right:2.5vw;justify-content:flex-end}
 body.display.full.widewin #wall{left:auto;margin:0}
+/* view only on a phone held upright: the clock on its own line, the show under it */
+@media (orientation:portrait){
+  body.display.full.view #wall{left:4vw;right:4vw;text-align:left;font-size:max(22px,4.4vh)}
+  body.display.full.view #ident{top:calc(max(2vh,env(safe-area-inset-top,0px)) + max(34px,6.4vh));left:4vw;right:4vw;max-width:none;flex-wrap:wrap;row-gap:6px;font-size:max(16px,2.6vh)}
+}
+/* view only: no sound, no launchers */
+body.view #dm-snd,body.view #dm-mac,body.view #dm-win,body.view #dmenu p,body.view #sndnote{display:none!important}
 button,input,select,textarea{font-family:inherit}
 .bar{border-bottom:0;padding-bottom:4px;margin-bottom:8px;align-items:flex-start}
 .bar>div:first-child{min-width:0}
@@ -1100,6 +1107,11 @@ body:not(.display) #toast{font-family:'Barlow Condensed',sans-serif;font-size:17
       <div class="link" id="lk-full"></div>
       <button class="small" data-copy="full">Copy full-screen link</button>
       <div style="height:14px"></div>
+      <label>View only (cast, crew, families, anyone's phone)</label>
+      <p class="hint" style="margin-bottom:8px">The full-screen display with nothing to press and no sound. Safe to post anywhere: it can't send anything, so it can't change the show or show up as a screen, and it never touches the sync relay, so any number of people can open it. It checks for changes about every 20 seconds, so a GO or a call can take that long to show up there. The backstage screens stay instant.</p>
+      <div class="link" id="lk-view"></div>
+      <button class="small" data-copy="view">Copy view-only link</button>
+      <div style="height:14px"></div>
       <label>A small display window with no browser bars</label>
       <p class="hint" style="margin-bottom:8px">Download a launcher on the computer that will show the display. It already has this display's link inside. Unzip it and double-click it, then drag the window to any size. On a Mac, if it's blocked the first time, open System Settings, Privacy &amp; Security, scroll down and click Open Anyway. Needs Firefox or Chrome on a Mac (Chrome or Edge on Windows). You can also get it from the display itself: move the mouse over a full-screen display.</p>
       <div class="row"><button class="small" id="dl-mac">Launcher for Mac</button><button class="small" id="dl-win">Launcher for Windows</button></div>
@@ -1117,6 +1129,32 @@ body:not(.display) #toast{font-family:'Barlow Condensed',sans-serif;font-size:17
 </div>
 
 <script>
+// ---------- view only: this page can only read ----------
+// A view-only screen (#v=view) is meant to be posted anywhere, so before any
+// other code runs, everything that could send is switched off here: it may only
+// read (GET) from this site and from the settings backend, and never anything
+// that saves. No relay, no WebSocket, no beacons. Whatever the rest of the page
+// tries, nothing leaves this phone.
+(function(){
+  if(!/[#&]v=view(&|$)/.test(location.hash))return;
+  var W=window,real=W.fetch&&W.fetch.bind(W);
+  function ok(u,m){
+    if(m!=='GET')return false;
+    var a;try{a=new URL(u,location.href)}catch(e){return false}
+    if(/[?&]action=save|[?&]message=|\/publish\b|\/send\b/i.test(a.search+a.pathname))return false;
+    return a.origin===location.origin||a.hostname==='script.google.com'||/\.googleusercontent\.com$/.test(a.hostname);
+  }
+  if(real)W.fetch=function(u,o){
+    var url=String((u&&u.url)||u),m=String((o&&o.method)||(u&&u.method)||'GET').toUpperCase();
+    if(!ok(url,m)){W.__mmtBlocked=(W.__mmtBlocked||0)+1;return Promise.resolve(new Response('{"success":true}',{status:200,headers:{'Content-Type':'application/json'}}))}
+    return real(u,o);
+  };
+  function Nope(){throw new Error('view only')}
+  W.WebSocket=Nope;W.EventSource=Nope;
+  try{W.navigator.sendBeacon=function(){return true}}catch(e){}
+  try{W.XMLHttpRequest.prototype.send=function(){W.__mmtBlocked=(W.__mmtBlocked||0)+1}}catch(e){}
+  W.__mmtViewOnly=true;
+})();
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -1158,7 +1196,7 @@ function skewSample(v){
     if(typeof paintClockNote==='function')paintClockNote();
   }
 }
-var VERSION='3.4.16';
+var VERSION='3.4.17';
 var SYNC_HOST='https://ntfy.envs.net/';
 // Settings' permanent home: the same Apps Script backend the MMT Dashboard
 // already uses, via its generic get/save-KV actions. The ntfy relay above is
@@ -1168,6 +1206,7 @@ var SYNC_HOST='https://ntfy.envs.net/';
 // real settings on load instead of falling back to blank defaults.
 var BACKEND_URL='https://script.google.com/macros/s/AKfycbzVONJuSlGzl04FZCzd3h45V2AsKC3HkqI6eeaujMetaDGkeGctL9IolMkJNBeJA7BaBg/exec';
 var CFG_KV_KEY='timer_cfg';
+var STATE_KV_KEY='timer_state';   // a copy of the show state, for view-only screens
 var DEFAULT={
   template:[
     {name:'CALL',type:'anchor',offset:-60},
@@ -1269,8 +1308,13 @@ function patKey(p){
 normalizeCfg();
 sset('mmt-timer-cfg',enc(cfg));
 
-var isDisplay=hp('v')==='display';
+// View only: the full-screen display for anyone's phone. It never connects to
+// the relay (the free relay can't take a crowd); it reads the copy of the show
+// state the controllers leave on the backend instead.
+var isView=hp('v')==='view';
+var isDisplay=hp('v')==='display'||isView;
 if(isDisplay)document.body.classList.add('display');
+if(isView)document.body.classList.add('full','view');
 // ---------- full screen ----------
 // Pages can't hide the browser's bars, but full screen hides all of it. The
 // button only shows in windows opened from a controller (pop=1), never on the
@@ -1412,11 +1456,52 @@ var remoteAt=null;
 function nowMs(){return remoteAt||NOW()}
 function commit(patch){
   Object.assign(S,patch);S.n=(S.n||0)+1;
-  if(remoteAt){S.t=remoteAt;S.by='deck';sset('mmt-timer-shared',JSON.stringify(S));draw();return}
+  if(remoteAt){S.t=remoteAt;S.by='deck';sset('mmt-timer-shared',JSON.stringify(S));saveStateSoon(true);draw();return}
   S.t=NOW();S.by=ME;
   sset('mmt-timer-shared',JSON.stringify(S));
-  publish();draw();
+  publish();saveStateSoon();draw();
 }
+// ---------- view only ----------
+// A moment after every press, the controller that made it leaves a copy of the
+// show state on the backend. A Stream Deck press is applied by every open
+// screen, so for those the displays leave one too (only one is needed; extra
+// ones just write the same thing). View-only screens read that copy about every
+// 20 seconds, never the relay, and work out every countdown in between from the
+// settings, like any display.
+var stTimer=null;
+function stateCopy(){
+  var c=Object.assign({},S);delete c.seen;                       // deck command ids: no use to a viewer
+  if(c.tech&&c.tech.undo){c.tech=Object.assign({},c.tech);delete c.tech.undo}   // the controller's undo copy
+  return c;
+}
+function saveStateSoon(deck){
+  if(isView||(isDisplay&&!deck)||typeof fetch==='undefined')return;
+  clearTimeout(stTimer);
+  stTimer=setTimeout(function(){
+    fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({action:'saveKV',key:STATE_KV_KEY,value:{s:stateCopy(),cv:cfg.v||0,at:Date.now()}})}).catch(function(){});
+  },deck?2000+Math.random()*3000:1500);
+}
+var viewTimer=null,viewGen=0,VIEW_MS=20000;
+function viewPoll(){
+  clearTimeout(viewTimer);
+  if(typeof fetch==='undefined')return;
+  if(document.visibilityState==='hidden')return;   // picks up again when the phone comes back
+  var gen=++viewGen;
+  fetch(BACKEND_URL+'?action=getKV&key='+STATE_KV_KEY+'&_='+Date.now()).then(function(r){return r.json()})
+    .then(function(d){
+      var v=d&&d.value;
+      if(typeof v==='string'){try{v=JSON.parse(v)}catch(e){v=null}}
+      syncState='live';
+      if(v&&typeof v==='object'){
+        if(v.cv&&v.cv>(cfg.v||0))loadCfgFromBackend();
+        if(v.s)receive(v.s);
+      }
+    })
+    .catch(function(){syncState='down'})
+    .then(function(){paintPill();if(gen===viewGen)viewTimer=setTimeout(viewPoll,VIEW_MS+Math.random()*5000)});
+}
+if(isView)document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')viewPoll()});
 var DECK={
   go:function(){go()},back:function(){back()},hold:function(){hold()},ready:function(){houseToggle()},plus:function(){plusOne()},minus:function(){adjust(-60)},
   adjust:function(a){var n=parseInt(a,10);if(n&&Math.abs(n)<=3600)adjust(n)},
@@ -1924,6 +2009,7 @@ function hangUp(){
 }
 function again(){clearTimeout(retry);retry=setTimeout(connect,backoff);backoff=Math.min(backoff*2,30000)}
 function connect(){
+  if(isView){viewPoll();return}
   hangUp();
   syncState='connecting';paintPill();
   if(typeof WebSocket!=='undefined'){
@@ -1952,7 +2038,7 @@ var cfgTimer=null,cfgTooBig=false;
 var cfgPending=false,relayCfgV=null;   // relayCfgV: newest schedule stamp seen on the relay
 function sendCfgSoon(){cfgPending=true;clearTimeout(cfgTimer);cfgTimer=setTimeout(sendCfg,5000)}
 function sendCfg(){
-  clearTimeout(cfgTimer);
+  clearTimeout(cfgTimer);if(isView){cfgPending=false;return}
   if(!cfg.v||typeof fetch==='undefined'){cfgPending=false;return}
   // an edit waiting to go out is saved to the backend first (Done inside the
   // 5 seconds used to skip this save)
@@ -1975,7 +2061,7 @@ function noteRelayCfg(txt){try{var c=JSON.parse(txt);if(c)relayCfgV=Math.max(rel
 function applyIncomingCfg(c){
   cfg=c;normalizeCfg();
   sset('mmt-timer-cfg',enc(cfg));
-  try{history.replaceState(null,'',linkFor(isDisplay?(document.body.classList.contains('full')?'full':'display'):''))}catch(e){}
+  try{history.replaceState(null,'',linkFor(isView?'view':isDisplay?(document.body.classList.contains('full')?'full':'display'):''))}catch(e){}
   fitKey='';
   if(!$('settings').hidden){
     drawTimes();drawRuns();drawTpl();drawPreview();drawLinks();
@@ -2018,7 +2104,7 @@ function saveCfgToBackend(){
 }
 loadCfgFromBackend();
 function catchUp(announce){
-  if(typeof fetch==='undefined')return;
+  if(isView||typeof fetch==='undefined')return;
   fetch(topicUrl()+'/json?poll=1&since=all')
     .then(function(r){if(r.status===429){relayLimited=true;sig='';paintPill()}return r.ok?r.text():''})
     .then(function(t){
@@ -2044,7 +2130,7 @@ function sent(r){
   syncState='down';paintPill();
 }
 function publish(){
-  if(typeof fetch==='undefined')return;
+  if(isView||typeof fetch==='undefined')return;
   fetch(topicUrl(),{method:'POST',body:JSON.stringify(S)})
     .then(sent)
     .catch(function(){syncState='down';paintPill()});
@@ -2072,7 +2158,7 @@ function devLabel(){
   return role+' ('+pl+')';
 }
 function soundState(){return !isDisplay?'-':!soundWanted()?'off':soundReady?'ready':'needs a tap'}
-function sendMsg(t){if(typeof fetch==='undefined')return;fetch(topicUrl(),{method:'POST',body:t}).catch(function(){})}
+function sendMsg(t){if(isView||typeof fetch==='undefined')return;fetch(topicUrl(),{method:'POST',body:t}).catch(function(){})}
 function replyPong(pid){
   if(pid.indexOf(DEVID+'.')===0){if(pid===CHK.id&&CHK.rtt==null){CHK.rtt=Date.now()-CHK.at;paintCheck()}return}   // our own ping coming back
   // one answer per check (a check right after the connection test still gets its own)
@@ -2380,7 +2466,7 @@ function paintPill(){
 var AC=null,soundReady=false,chimeQuietUntil=Date.now()+4000;
 function soundKey(){return document.body.classList.contains('full')?'mmt-chime':'mmt-chime-cap'}
 function soundWanted(){
-  if(!isDisplay)return false;
+  if(!isDisplay||isView)return false;   // no chimes on people's phones
   return sget(soundKey())!=='0';
 }
 function unlockSound(){
@@ -4142,6 +4228,7 @@ $('done').onclick=function(){$('settings').hidden=true;document.body.classList.r
 
 function linkFor(view){
   var base=location.href.split('#')[0];
+  if(view==='view')return base+'#v=view';   // short: the settings come from the backend
   return base+'#s='+enc(cfg)+(view==='display'?'&v=display':view==='full'?'&v=display&mode=full':'');
 }
 function deckUrl(cmd){return topicUrl()+'/publish?message='+encodeURIComponent('cmd:'+cmd)}
@@ -4161,7 +4248,7 @@ function drawDeck(){
 }
 function drawLinks(){
   drawDeck();
-  $('lk-control').textContent=linkFor('');$('lk-display').textContent=linkFor('display');$('lk-full').textContent=linkFor('full');
+  $('lk-control').textContent=linkFor('');$('lk-display').textContent=linkFor('display');$('lk-full').textContent=linkFor('full');$('lk-view').textContent=linkFor('view');
 }
 Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'),function(b){
   var label=b.textContent;b.onclick=function(){copy(linkFor(b.dataset.copy),b,label)};
@@ -4171,7 +4258,7 @@ function persist(){
   cfg.v=NOW();
   sset('mmt-timer-cfg',enc(cfg));
   sendCfgSoon();
-  try{history.replaceState(null,'',linkFor(isDisplay?(document.body.classList.contains('full')?'full':'display'):''))}catch(e){}
+  try{history.replaceState(null,'',linkFor(isView?'view':isDisplay?(document.body.classList.contains('full')?'full':'display'):''))}catch(e){}
   drawPreview();drawLinks();sig='';
 }
 
