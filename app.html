@@ -2437,53 +2437,123 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
   #sidebar:not(.collapsed) .sidebar-nav > .sb-fold-btn { padding-left: 10px !important; padding-right: 10px !important; }   /* one left edge */
   @media (max-width: 768px) { #sidebar:not(.collapsed) .sb-show > .sidebar-link { min-height: 40px !important; height: 40px; } }
 
-  /* Home (Dec 10): what's changed + where you were */
+  /* Home (Dec 10, tidied Dec 19): one column. A slim "Back to" row, then
+     What's changed as a quiet list: who and what in one sentence, the area and
+     time in small grey under it, new ones softly highlighted. */
   /* Until the inventory script keeps a change log (inv-12), Home stays as it was. */
   body:not(.hx-off) #hm { display: none !important; }
   body.hx-off #hx { display: none !important; }
-  .hx { display: flex; gap: 20px; align-items: flex-start; padding: 4px 0 24px; }
-  .hx-feed { flex: 1; min-width: 0; padding: 18px 20px !important; }
-  .hx-side { width: 270px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+  #tab-home .home-redesign > .htm-card:not(.full) { position: absolute; }   /* the timer's full-screen slot takes no room on the page */
+  .hx { display: flex; flex-direction: column; gap: 16px; max-width: 820px; padding: 0 0 32px; }
+  .hx-back { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 0 -2px; }
+  .hx-back::-webkit-scrollbar { display: none; }
+  .hx-back-l { font-size: 13px; color: var(--text-muted); flex: none; margin-right: 2px; }
+  #tab-home .hx-bk { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; max-width: 240px; padding: 0 14px 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tab-home .hx-bk:hover { border-color: var(--text-muted); }
+  .hx-bk i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .hx-feed { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px 0 6px; }
+  .hx-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 0 20px 6px; }
   .hx h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
-  .hx-side h2 { font-size: 15px; margin-bottom: 10px; }
-  .hx-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .hx-head span { font-size: 13px; color: var(--text-muted); }
-  .hx-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 2px; }
-  #tab-home .hx-chip { all: unset; box-sizing: border-box; cursor: pointer; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--surface-2, rgba(0,0,0,.05)); color: var(--text); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; }
-  #tab-home .hx-chip.on { background: var(--text); color: var(--bg); }
-  #tab-home .hx-chip:focus-visible, #tab-home .hx-ev:focus-visible, #tab-home .hx-place:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
-  .hx-day { font-size: 12.5px; font-weight: 600; color: var(--text-muted); padding: 14px 0 4px; }
-  #tab-home .hx-ev { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 10px 6px; border-top: 1px solid var(--border); border-radius: 8px; }
-  #tab-home .hx-ev:hover { background: var(--surface-2, rgba(0,0,0,.04)); }
-  .hx-ev .hb { border: 0; width: 32px; height: 32px; }
-  .hx-t { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
-  .hx-t b { font-weight: 700; }
-  .hx-w { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; padding-top: 2px; }
-  .hx-new { width: 8px; height: 8px; border-radius: 50%; background: var(--purple); display: inline-block; }
-  .hx-tag { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: rgba(120,120,140,.15); color: var(--text-muted); }
-  .hx-tag.ware { background: rgba(124,58,237,.12); color: #6d28d9; } .hx-tag.shows { background: rgba(37,99,235,.12); color: #1d4ed8; } .hx-tag.lists { background: rgba(217,119,6,.14); color: #92400e; }
-  [data-theme="dark"] .hx-tag.ware { background: rgba(167,139,250,.18); color: #c4b5fd; } [data-theme="dark"] .hx-tag.shows { background: rgba(96,165,250,.16); color: #93c5fd; } [data-theme="dark"] .hx-tag.lists { background: rgba(251,191,36,.14); color: #fcd34d; }
-  .hx-fold { display: block; margin: 2px 0 8px 50px; font-size: 13px; }
-  .hx-empty { padding: 22px 4px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+  .hx-count { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--purple); color: #fff; }
+  .hx-filters { display: inline-flex; gap: 2px; margin-left: auto; padding: 3px; border-radius: 999px; background: var(--surface-2, rgba(0,0,0,.05)); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #tab-home .hx-chip { all: unset; box-sizing: border-box; cursor: pointer; flex: none; height: 30px; padding: 0 12px; border-radius: 999px; color: var(--text-muted); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  #tab-home .hx-chip.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  [data-theme="dark"] #tab-home .hx-chip.on { background: rgba(255,255,255,.14); }
+  #tab-home .hx-chip:focus-visible, #tab-home .hx-ev:focus-visible, #tab-home .hx-bk:focus-visible, #tab-home .hx-older:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+  .hx-day { font-size: 12.5px; font-weight: 600; color: var(--text-muted); padding: 16px 20px 6px; }
+  #tab-home .hx-ev { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 10px 20px; }
+  #tab-home .hx-ev:hover { background: var(--surface-2, rgba(0,0,0,.035)); }
+  #tab-home .hx-ev { border-radius: 0 !important; margin: 0 !important; }   /* the app's button corners left notches between highlighted rows */
+  #tab-home .hx-chip, #tab-home .hx-bk, #tab-home .hx-older { border-radius: 999px !important; margin: 0 !important; }
+  .hx-feed { overflow: hidden; }
+  #tab-home .hx-ev.new { background: rgba(124,58,237,.06); }
+  [data-theme="dark"] #tab-home .hx-ev.new { background: rgba(167,139,250,.09); }
+  .hx-ev .hb { border: 0; width: 32px; height: 32px; margin-top: 1px; }
+  .hx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .hx-s { font-size: 14.5px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+  .hx-s b { font-weight: 700; }
+  .hx-m { font-size: 12.5px; color: var(--text-muted); }
+  .hx-m em { font-style: normal; font-weight: 700; color: var(--purple); }
+  [data-theme="dark"] .hx-m em { color: #c4b5fd; }
+  .hx-empty { padding: 22px 20px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
   .hx-empty a, .hx-link { color: var(--purple); font-weight: 600; }
   .hx-link { all: unset; cursor: pointer; text-decoration: underline; }
-  .hx-back, .hx-tip { padding: 16px !important; }
-  #tab-home .hx-place { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-top: 6px; border-radius: 10px; background: var(--surface-2, rgba(0,0,0,.04)); min-height: 48px; }
-  #tab-home .hx-place:hover { background: var(--border); }
-  .hx-place i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  .hx-place span { min-width: 0; display: flex; flex-direction: column; }
-  .hx-place b { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hx-place small { font-size: 12px; color: var(--text-muted); }
-  .hx-hint, .hx-tip { font-size: 13px; color: var(--text-muted); line-height: 1.45; }
-  .hx-tip b { color: var(--text); }
-  /* Not room for both side by side (an iPad with the menu open, a phone): the places go on top, two across, and the feed gets the full width. */
-  #tab-home .home-redesign { container-type: inline-size; }
-  @container (max-width: 860px) {
-    .hx { flex-direction: column-reverse; align-items: stretch; gap: 14px; } .hx-side { width: auto; } .hx-tip { display: none; }
-    .hx-back { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
-    .hx-back h2, .hx-back .hx-hint { grid-column: 1 / -1; }
+  .hx-fold { display: block; margin: 2px 0 8px 64px; font-size: 13px; }
+  #tab-home .hx-older { all: unset; box-sizing: border-box; cursor: pointer; display: block; margin: 8px 20px 10px; height: 40px; line-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); font-size: 13.5px; font-weight: 600; color: var(--text); text-align: center; }
+  @media (max-width: 760px) {
+    .hx-head { padding: 0 16px 6px; } .hx-filters { margin-left: 0; } .hx-day { padding: 14px 16px 6px; } #tab-home .hx-ev { padding: 10px 16px; }
   }
-  @media (max-width: 760px) { .hx { flex-direction: column-reverse; align-items: stretch; gap: 14px; } .hx-side { width: auto; } .hx-tip { display: none; } }
+
+
+  /* Pull list (Dec 19): a card on Home, the full list in an overlay. */
+  .wt-start { display: flex; }
+  .wt-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .wt-ch { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .wt-ch b { font-size: 16px; font-weight: 700; }
+  .wt-ic { display: inline-flex; color: var(--text-muted); }
+  .wt-n { margin-left: auto; font-size: 13px; color: var(--text-muted); font-weight: 600; }
+  .wt-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 14px; color: var(--text); }
+  .wt-show { font-weight: 600; }
+  .wt-stage { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .wt-stage.main { background: rgba(124,58,237,.12); color: #6d28d9; } .wt-stage.kids { background: rgba(37,99,235,.12); color: #1d4ed8; }
+  [data-theme="dark"] .wt-stage.main { background: rgba(167,139,250,.16); color: #c4b5fd; } [data-theme="dark"] .wt-stage.kids { background: rgba(96,165,250,.16); color: #93c5fd; }
+  .wt-warn { font-size: 12.5px; font-weight: 600; color: #b45309; } [data-theme="dark"] .wt-warn { color: #fbbf24; }
+  .wt-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+  .wt-bar i { display: block; height: 100%; border-radius: 3px; background: #16a34a; transition: width .2s; }
+  .wt-cb { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+  .wt-b { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; min-height: 40px; line-height: 1.25; padding: 8px 16px; border-radius: 999px !important; border: 1px solid var(--border); font-size: 14px; font-weight: 600; color: var(--text); background: var(--surface); }
+  .wt-b:hover { border-color: var(--text-muted); }
+  .wt-b.pri { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .wt-b[aria-disabled="true"] { opacity: .55; }
+  .wt-b.arm { border-color: #dc2626; color: #dc2626; }
+  .wt-b:focus-visible, .wt-ck:focus-visible, .wt-rm:focus-visible, .wt-hit:focus-visible, .wt-map:focus-visible, .wt-ph:focus-visible, .wt-x:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+  .wt-ov { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .wt-ov.open { display: flex; }
+  .wt-panel { background: var(--surface); color: var(--text); width: 100%; max-width: 640px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .wt-top { display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px; border-bottom: 1px solid var(--border); }
+  .wt-top b { font-size: 18px; font-weight: 800; }
+  .wt-state { font-size: 12.5px; color: var(--text-muted); margin-left: auto; text-align: right; } .wt-state.err { color: #b45309; }
+  .wt-x { all: unset; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; color: var(--text-muted); flex: none; }
+  .wt-x:hover { background: var(--border); }
+  .wt-body { overflow-y: auto; padding: 12px 18px 8px; flex: 1; -webkit-overflow-scrolling: touch; }
+  .wt-mrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .wt-fl { font-size: 13px; color: var(--text-muted); }
+  .wt-sel { height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 0 10px; font-size: 14px; max-width: 100%; }
+  .wt-add { margin: 14px 0 6px; position: relative; }
+  .wt-add input { width: 100%; box-sizing: border-box; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 0 14px; font-size: 15px; }
+  .wt-res { display: flex; flex-direction: column; }
+  .wt-res:not(:empty) { margin-top: 6px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .wt-hit { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--border); }
+  .wt-hit:first-child { border-top: 0; } .wt-hit:hover { background: var(--bg); } .wt-hit[disabled] { cursor: default; opacity: .6; }
+  .wt-add-l { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--purple); flex: none; }
+  .wt-g { margin-top: 14px; }
+  .wt-gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-muted); padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .wt-gh small { font-weight: 600; opacity: .8; margin-left: 4px; }
+  .wt-map { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--purple); padding: 4px 2px; }
+  .wt-it { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .wt-ph { all: unset; cursor: pointer; flex: none; border-radius: 8px; }
+  .wt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .wt-nm { font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; } .wt-nm small { font-weight: 500; color: var(--text-muted); }
+  .wt-tg { font-size: 12.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+  .wt-st.warn { color: #b45309; font-weight: 600; } [data-theme="dark"] .wt-st.warn { color: #fbbf24; }
+  .wt-st.ok { color: #15803d; } [data-theme="dark"] .wt-st.ok { color: #4ade80; } .wt-st.gone { color: #dc2626; }
+  .wt-by { font-size: 12px; color: var(--text-muted); }
+  .wt-it.got .wt-nm { text-decoration: line-through; color: var(--text-muted); }
+  .wt-rm { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; color: var(--text-muted); flex: none; }
+  .wt-rm:hover { background: var(--border); }
+  .wt-ck { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 34px; height: 34px; border-radius: 9px !important; border: 2px solid var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 20px !important; font-weight: 800; line-height: 1; color: #fff !important; }
+  .wt-ck.on { background: #16a34a; border-color: #16a34a; }
+  .wt-ck[disabled] { cursor: default; opacity: .6; }
+  .wt-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+  .wt-hint { width: 100%; margin: 4px 0 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+  .wt-empty { color: var(--text-muted); font-size: 14px; line-height: 1.5; padding: 18px 2px; }
+  @media (max-width: 640px) {
+    .wt-ov { padding: 0; align-items: stretch; }
+    .wt-panel { max-width: none; max-height: none; height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+    .wt-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .wt-foot .wt-b.pri { width: 100%; justify-content: center; }
+    .wt-card { padding: 14px 16px; }
+  }
 
   /* ── Sidebar: quick links group ── */
   .sb-links-hdr { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
@@ -4693,6 +4763,55 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
   .arc-sub, .sw-sub, .ref-sub, .dt-sub, .chk-sub {
     font-size:14px; color:var(--text-muted); margin:4px 0 0;
   }
+
+  /* One header on every page (Dec 19): the same 24 px heavy title, the same
+     distance from the top and the left, the page's buttons on the right. */
+  #tab-todo > .tabs, #tab-notes > .tabs, #tab-calendar > .tabs, #tab-links > .tabs { margin: 0 0 14px !important; display: block; }
+  #tab-todo .tab-title-row, #tab-notes .tab-title-row, #tab-calendar .tab-title-row, #tab-links .tab-title-row { display: flex !important; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 16px 0 !important; min-height: 40px; }
+  #tab-todo .tab-title-row > span:first-child, #tab-notes .tab-title-row > span:first-child, #tab-calendar .tab-title-row > span:first-child, #tab-links .tab-title-row > span:first-child,
+  #tab-scripts .sp-head h2, #tab-storagemap .sm-title, #iv-app .iv-title b, #tab-reference .ref-title {
+    font-size: 24px !important; font-weight: 800 !important; letter-spacing: -0.02em; line-height: 1.2; color: var(--text); margin: 0 !important;
+  }
+  #tab-todo .tab-title-row > :not(:first-child) { margin-left: auto; }
+  #iv-app .iv-title small { margin-top: 2px; }
+  /* The slider (Dec 19): one look for every "pick one" switch, like Home's All / Warehouse / Shows / Lists. */
+  .seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-2, rgba(0,0,0,.05)); max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; vertical-align: middle; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg > button { all: unset; box-sizing: border-box; cursor: pointer; flex: none; height: 30px; padding: 0 12px; border-radius: 999px !important; margin: 0 !important; color: var(--text-muted); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .seg > button.on, .seg > button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  [data-theme="dark"] .seg > button.on, [data-theme="dark"] .seg > button.active { background: rgba(255,255,255,.14); }
+  .seg > button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+  .seg > button small { font-size: 11.5px; font-weight: 600; color: var(--text-muted); }
+  .seg > button .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  #tab-notes .tab-title-row .seg, #tab-scripts .sp-head .seg { margin-left: 4px; }
+  #shows-content[data-k="main"] .show-section[data-kind="kids"], #shows-content[data-k="kids"] .show-section[data-kind="main"] { display: none !important; }
+  #tab-cleaning .cleaning-tabs.seg { border-bottom: 0 !important; }
+  #tab-cleaning .cleaning-tabs.seg > button { border-bottom: 0 !important; }
+  .iv-statrow { padding: 0 0 10px; }
+  #iv-app .iv-dbar .seg { margin-left: 2px; }
+  /* To Do: the date and Add show once you start a task */
+  #tab-todo .task-add-row:not(:focus-within):not(:has(.task-input:not(:placeholder-shown))) .task-date-input,
+  #tab-todo .task-add-row:not(:focus-within):not(:has(.task-input:not(:placeholder-shown))) .add-task-btn { display: none; }
+  #tab-todo .task-add-row:not(:focus-within):not(:has(.task-input:not(:placeholder-shown))) .task-input { background: transparent; border-color: transparent; padding-left: 4px; }
+  /* Checklists: View only / Editing switch sits in the header */
+  #tab-checklists .chk-wrap:not(.chk-editing) .chk-tips { display: none !important; }
+  /* the catalogue's title stays on one line; its buttons move down instead */
+  #iv-app .iv-title { flex: 1 0 auto; }
+  #iv-app .iv-title b { white-space: nowrap; }
+  #tab-checklists .chk-bar .iv-lock { height: 38px; }
+  #tab-checklists .chk-bar .iv-lock[hidden] { display: none !important; }
+  #tab-checklists .chk-bar .iv-lock span { padding: 0 12px; }
+  #tab-checklists .chk-bar .iv-lock:not(.on) .e i, #tab-checklists .chk-bar .iv-lock.on .v i { display: none; }
+  /* Reference Photos: add form folded until asked for */
+  #tab-reference .ref-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  #tab-reference .ref-wrap:not(.adding) #ref-add-zone, #tab-reference .ref-wrap:not(.adding) .ref-add-actions { display: none !important; }
+  #tab-reference .ref-adder-btn { all: unset; box-sizing: border-box; cursor: pointer; height: 40px; padding: 0 16px; border-radius: 999px !important; background: var(--purple); color: #fff; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; }
+  #tab-reference .ref-adder-btn.on { background: var(--surface-2, rgba(0,0,0,.06)); color: var(--text); }
+  #tab-reference .ref-adder-btn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+  #iv-app .iv-top { padding-left: 16px !important; padding-right: 16px !important; }
+  #tab-storagemap .sm-wrap { padding-top: 8px !important; padding-left: 16px !important; padding-right: 16px !important; }
+  #tab-scripts .sp-wrap { padding-top: 8px !important; padding-left: 16px !important; padding-right: 16px !important; }
+  #tab-reference .ref-wrap { padding-left: 16px !important; padding-right: 16px !important; }
 
 
   #ld-pill { position:fixed; left:50%; top:calc(env(safe-area-inset-top, 0px) + 66px); z-index:9998; transform:translate(-50%,-8px);
@@ -7076,6 +7195,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
     <div class="tabs">
       <div class="tab-title-row" style="display:flex;align-items:center;gap:12px;padding:0 14px;">
         <span style="font-size:18px;font-weight:700;">All Shows</span>
+        <div class="seg" id="shows-seg" role="group" aria-label="Show"><button class="on" onclick="showsKind('all',this)">All</button><button onclick="showsKind('main',this)">Mainstage</button><button onclick="showsKind('kids',this)">Children's</button></div>
         <button class="edit-links-btn td-only" id="lists-edit-btn" style="display:none;margin-left:auto;" onclick="toggleListsEdit()">Edit</button>
       </div>
     </div>
@@ -7146,6 +7266,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
     <div class="sp-wrap">
       <div class="sp-head">
         <h2>All Scripts</h2>
+        <div class="seg" id="sp-seg" role="group" aria-label="Show"><button class="on" onclick="_spKind='all';spSegOn(this)">All</button><button onclick="_spKind='main';spSegOn(this)">Mainstage</button><button onclick="_spKind='kids';spSegOn(this)">Children's</button></div>
         <input id="sp-find" class="sp-input" type="search" placeholder="Find a show or script…" oninput="renderScriptsHome()" autocomplete="off">
       </div>
       <div id="sp-shows"><div class="sp-empty">Loading shows…</div></div>
@@ -7207,8 +7328,8 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
     <div class="cleaning-wrap">
       <div class="cleaning-header">
         <h2>Cleaning</h2>
-        <div class="cleaning-tabs">
-          <button class="cleaning-subtab active" id="cl-subtab-items" onclick="switchCleaningSub('items')">Scheduled Items</button>
+        <div class="cleaning-tabs seg" role="group" aria-label="Show">
+          <button class="cleaning-subtab active" id="cl-subtab-items" onclick="switchCleaningSub('items')">Scheduled</button>
           <button class="cleaning-subtab" id="cl-subtab-log" onclick="switchCleaningSub('log')">Log</button>
         </div>
       </div>
@@ -7259,6 +7380,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
           <p class="chk-sub">Standing duties for every show, by position.</p>
         </div>
         <div class="chk-bar">
+          <button class="iv-lock" id="chk-lock" hidden onclick="chkSetEditing(true)" aria-pressed="false" title="Switch between View only and Editing"><span class="v"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><i>View only</i></span><span class="e"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg><i>Editing</i></span></button>
           <input type="search" id="chk-q" placeholder="Search…" style="width:130px" oninput="chkRender()">
           <button class="chk-btn2" id="chk-viewbtn" onclick="chkToggleView()">⊞ Sections</button>
           <button onclick="chkPrint()">🖨 Print</button>
@@ -7283,7 +7405,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
           <tbody id="chk-body"></tbody>
         </table>
         <div class="chk-foot">
-          <span class="td-only">Drag the grip to reorder &nbsp;·&nbsp;
+          <span class="td-only chk-tips">Drag the grip to reorder &nbsp;·&nbsp;
             <kbd>Alt</kbd>+<kbd>&uarr;</kbd><kbd>&darr;</kbd> moves a row, add <kbd>Shift</kbd>
             for the whole section &nbsp;·&nbsp; <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes</span>
           <span id="chk-count"></span>
@@ -7533,8 +7655,9 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
   <div class="tab-panel" id="tab-reference" data-tab="reference">
     <div class="ref-wrap">
       <div class="ref-head">
-        <h2 class="ref-title">Reference Photos</h2>
-        <p class="ref-sub">Snap or upload a photo, tag it, and find it later by show or piece.</p>
+        <div><h2 class="ref-title">Reference Photos</h2>
+        <p class="ref-sub">Snap or upload a photo, tag it, and find it later by show or piece.</p></div>
+        <button type="button" class="ref-adder-btn" id="ref-adder-btn" onclick="refAdder()" aria-expanded="false" aria-controls="ref-add-zone">＋ Add photo</button>
       </div>
 
       <!-- Capture / add zone -->
@@ -8120,7 +8243,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.10 v3</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.19 v1</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -9579,11 +9702,19 @@ function chkAddPositionTab() {
   chkRender(); chkSave();
 }
 
+// View only / Editing, like the cue sheet and the catalogue: during a show the
+// list reads clean; the arrows, ×s and add-a-duty rows show only in Editing.
+function chkEditing() { try { return sessionStorage.getItem('mmt_chk_edit') === '1'; } catch (e) { return false; } }
+function chkSetEditing(on) { try { sessionStorage.setItem('mmt_chk_edit', on ? '1' : ''); } catch (e) {} if (!on && _chkView === 'matrix') _chkView = 'grid'; chkRender(); }
 function chkRender() {
   const st = chkStore();
   if (!document.getElementById('chk-body') && !document.getElementById('chk-matrix')) return;
 
-  const td = chkIsTD();
+  const tdAll = chkIsTD(), td = tdAll && chkEditing();
+  const lk = document.getElementById('chk-lock');
+  const wrapEl = document.querySelector('#tab-checklists .chk-wrap'); if (wrapEl) wrapEl.classList.toggle('chk-editing', td);
+  if (lk) { lk.hidden = !tdAll; lk.classList.toggle('on', td); lk.setAttribute('aria-pressed', String(td)); lk.setAttribute('onclick', 'chkSetEditing(' + !td + ')'); }
+  const vbtn = document.getElementById('chk-viewbtn'); if (vbtn) vbtn.hidden = !td && _chkView !== 'matrix';
   const positions = chkPosList();
   chkPickFirstTab();
 
@@ -11471,6 +11602,7 @@ function _walkEntry(entry) {
 }
 
 function onRefFileChosen(e) {
+  try { refAdder(true); } catch (x) {}
   const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'));
   if (!files.length) return;
   if (files.length === 1) readRefFile(files[0]);
@@ -11578,6 +11710,14 @@ function uploadRefItem(pending, tags, onDone) {
     .catch(() => { if (onDone) onDone(false); });
 }
 
+// The add form stays folded away until "+ Add photo" (or a photo dropped on the page).
+function refAdder(open) {
+  const w = document.querySelector('#tab-reference .ref-wrap'); if (!w) return;
+  const on = open === undefined ? !w.classList.contains('adding') : !!open;
+  w.classList.toggle('adding', on);
+  const b = document.getElementById('ref-adder-btn');
+  if (b) { b.textContent = on ? 'Done' : '＋ Add photo'; b.setAttribute('aria-expanded', String(on)); b.classList.toggle('on', on); }
+}
 function saveRefPhoto() {
   if (!_refPendingFile) { toast('Take or choose a photo first'); return; }
   const show = (document.getElementById('ref-f-show')||{}).value.trim();
@@ -14484,6 +14624,7 @@ function calNav(delta) {
   renderCalendar();
 }
 function calToggle(k) { _calShow[k] = !_calShow[k]; renderCalendar(); }
+function calPick(k) { _calShow = { main: k !== 'kids', kids: k !== 'main' }; renderCalendar(); }
 function calOpen(slug) { openShowHub(slug); }
 
 function renderCalendar(reset) {
@@ -14511,9 +14652,10 @@ function renderCalendar(reset) {
     + '<button class="cal-btn" onclick="calNav(0)">Today</button>'
     + '<button class="cal-btn" onclick="calNav(1)" aria-label="Next month">›</button>'
     + '</div>'
-    + '<div class="cal-filters">'
-    + '<button class="cal-chip ' + (_calShow.main ? 'on' : '') + '" onclick="calToggle(\'main\')"><span class="dot" style="background:var(--purple)"></span>Mainstage</button>'
-    + '<button class="cal-chip ' + (_calShow.kids ? 'on' : '') + '" onclick="calToggle(\'kids\')"><span class="dot" style="background:var(--blue)"></span>Children\'s</button>'
+    + '<div class="cal-filters"><div class="seg" role="group" aria-label="Show">'
+    + '<button class="' + (_calShow.main && _calShow.kids ? 'on' : '') + '" onclick="calPick(\'all\')">All</button>'
+    + '<button class="' + (_calShow.main && !_calShow.kids ? 'on' : '') + '" onclick="calPick(\'main\')"><span class="dot" style="background:var(--purple)"></span>Mainstage</button>'
+    + '<button class="' + (!_calShow.main && _calShow.kids ? 'on' : '') + '" onclick="calPick(\'kids\')"><span class="dot" style="background:var(--blue)"></span>Children\'s</button></div>'
     + '</div>';
 
   html += '<div class="cal-grid"><div class="cal-dow">'
@@ -16045,6 +16187,10 @@ function toggleListsEdit() {
   if (btn) btn.textContent = editing ? 'Done' : 'Edit';
 }
 
+function showsKind(k, btn) {
+  const c = document.getElementById('shows-content'); if (c) c.setAttribute('data-k', k);
+  document.querySelectorAll('#shows-seg > button').forEach(b => b.classList.toggle('on', b === btn));
+}
 function renderShows() {
   const container = document.getElementById('shows-content');
   const today = new Date(); today.setHours(0,0,0,0);
@@ -16068,7 +16214,7 @@ function renderShows() {
     const closing = daysLeft(currentMain.end);
     const closingStr = closing === 0 ? 'Closes tonight!' : closing === 1 ? 'Closes tomorrow' : `${closing} days left`;
     html += `
-    <div class="show-section">
+    <div class="show-section" data-kind="main">
       <div class="section-label">Now Playing — Mainstage</div>
       <div class="show-card-hero">
         ${showPhotoHTML(currentMain.name, 'shp-card')}
@@ -16096,7 +16242,7 @@ function renderShows() {
     const opens = daysUntil(nextMain.start);
     const opensStr = opens === 0 ? 'Opens today!' : opens === 1 ? 'Opens tomorrow' : `Opens in ${opens} days`;
     html += `
-    <div class="show-section">
+    <div class="show-section" data-kind="main">
       <div class="section-label">Up Next — Mainstage</div>
       <div class="show-card-next">
         ${showPhotoHTML(nextMain.name, 'shp-card')}
@@ -16120,7 +16266,7 @@ function renderShows() {
   const allOtherMain = [...restMain, ...pastMain];
   if (allOtherMain.length > 0) {
     html += `
-    <div class="show-section">
+    <div class="show-section" data-kind="main">
       <button class="all-shows-toggle" onclick="toggleAllShows(this)">
         <span>All Mainstage Shows (${MAINSTAGE.length} total)</span>
         <span class="chevron">▼</span>
@@ -16157,7 +16303,7 @@ function renderShows() {
     const closing = daysLeft(currentKids.end);
     const closingStr = closing === 0 ? 'Closes tonight!' : closing === 1 ? 'Closes tomorrow' : `${closing} days left`;
     html += `
-    <div class="show-section">
+    <div class="show-section" data-kind="kids">
       <div class="section-label">Now Playing — Children's Theatre</div>
       <div class="show-card-hero" style="border-color: var(--accent2);">
         ${showPhotoHTML(currentKids.name, 'shp-card')}
@@ -16184,7 +16330,7 @@ function renderShows() {
       const docUrl = showNotes[key];
       const opens = daysUntil(nextKids.start);
       html += `
-      <div class="show-section">
+      <div class="show-section" data-kind="kids">
         <div class="section-label">Up Next — Children's Theatre</div>
         <div class="show-card-next">
           ${showPhotoHTML(nextKids.name, 'shp-card')}
@@ -16614,7 +16760,7 @@ function renderListCard(list, li) {
           allItems.map(task => renderTaskItem(list.name, task)).join('')}
       </div>
       <div class="task-add-row">
-        <input class="task-input" type="text" placeholder="Add a task..." id="input-${list.name.replace(/\s/g,'_')}"
+        <input class="task-input" type="text" placeholder="＋ Add a task" id="input-${list.name.replace(/\s/g,'_')}"
           onkeydown="if(event.key==='Enter') addTask('${list.name}')" />
         <input class="task-date-input" type="date" id="date-${list.name.replace(/\s/g,'_')}" />
         <button class="add-task-btn" onclick="addTask(${esc(JSON.stringify(list.name))})">Add</button>
@@ -17182,8 +17328,8 @@ setTimeout(hereTick, 2500);
 // places this device had open last beside it. It fetches the log again when
 // the change counter in the every-few-seconds check moves.
 try { document.body.classList.add('hx-off'); } catch (e) {}   // the old Home until the change log answers
-var _hxOpenRuns = {}, _hxItems = null, _hxAct = null, _hxErr = '', _hxFilter = 'all', _hxLoading = false, _hxPrevTab = '', _actQ = [], _actT = 0;
-const HX_FILTERS = [['all', 'All'], ['ware', 'Set pieces & map'], ['shows', 'Shows & scripts'], ['lists', 'To-dos & shopping']];
+var _hxShow = 25, _hxOpenRuns = {}, _hxItems = null, _hxAct = null, _hxErr = '', _hxFilter = 'all', _hxLoading = false, _hxPrevTab = '', _actQ = [], _actT = 0;
+const HX_FILTERS = [['all', 'All'], ['ware', 'Warehouse'], ['shows', 'Shows'], ['lists', 'Lists']];
 const HX_AREA = { 'Set pieces': 'ware', 'Drops': 'ware', 'Storage map': 'ware', 'Paint': 'ware', 'Scripts': 'shows', 'Show notes': 'shows', 'Checklists': 'shows', 'To-dos': 'lists', 'Shopping': 'lists' };
 function actLog(area, what, open) {
   if (!invUrl() || !what) return;
@@ -17209,6 +17355,7 @@ function hxActSeen(act) {   // from the quick check: the log has moved on
   if (_hxAct === null) _hxAct = act;
 }
 function hxLoad() {
+  try { wtLoad(); } catch (e) {}
   if (_hxLoading || !invUrl()) { if (!invUrl()) { _hxErr = 'nourl'; hxRender(); } return; }
   _hxLoading = true;
   const q = invUrl() + '?action=activity&n=200&key=' + encodeURIComponent(CORRECT_PIN) + '&_=' + Date.now();
@@ -17278,7 +17425,7 @@ function hxRender() {
     // Four or more of the same kind of change by one person in a row (adding a
     // batch of pieces) fold into one line that opens up when tapped.
     const verb = x => String(x.what).split(' ')[0];
-    const runs = []; shown.slice(0, 150).forEach(x => {
+    const runs = []; shown.slice(0, 200).forEach(x => {
       const r = runs[runs.length - 1];
       if (r && r[0].who === x.who && r[0].area === x.area && verb(r[0]) === verb(x) && hxDay(r[0].t) === hxDay(x.t) && r[r.length - 1].t - x.t < 30 * 60000) r.push(x); else runs.push([x]);
     });
@@ -17289,29 +17436,339 @@ function hxRender() {
       if (r.length < 4 || _hxOpenRuns[key]) { r.forEach(x => flat.push(x)); if (r.length >= 4) flat.push({ fold: key, n: r.length }); }
       else flat.push(Object.assign({}, r[0], { run: key, n: r.length, what: verb(r[0]) + ' ' + r.length + ' ' + (AREA_NOUN[r[0].area] || 'things') + ': ' + r.slice(0, 3).map(x => String(x.what).split(' ').slice(1).join(' ')).join(', ') + '…' }));
     });
-    let day = '';
+    const limit = _hxShow || 25, more = flat.filter(x => !x.fold).length > limit;
+    let day = '', count = 0;
     body = flat.map(x => {
-      if (x.fold) return `<button type="button" class="hx-link hx-fold" onclick="delete _hxOpenRuns[${esc(JSON.stringify(x.fold))}];hxRender()">Fold those ${x.n} back up</button>`;
+      if (x.fold) return count > limit ? '' : `<button type="button" class="hx-link hx-fold" onclick="delete _hxOpenRuns[${esc(JSON.stringify(x.fold))}];hxRender()">Fold those ${x.n} back up</button>`;
+      if (++count > limit) return '';
       const d = hxDay(x.t), hd = d !== day ? `<div class="hx-day">${esc(d)}</div>` : ''; day = d;
       const name = x.who || 'Someone', first = name.split(/\s+/)[0], isNew = seen && x.t.getTime() > seen && x.who !== me;
-      const area = HX_AREA[x.area] || 'other';
       const act = x.run ? `_hxOpenRuns[${esc(JSON.stringify(x.run))}]=1;hxRender()` : `hxGo(${esc(JSON.stringify(x.open || ''))})`;
-      return hd + `<button type="button" class="hx-ev" onclick="${act}"${x.run ? ' aria-label="Show all ' + x.n + '"' : ''}><span class="hb" style="background:${hereColor(name)}">${esc(hereInitials(name))}</span>` +
-        `<span class="hx-t"><b>${esc(first)}</b> ${esc(x.what)}<br><span class="hx-tag ${area}">${esc(x.area || 'Dashboard')}</span></span>` +
-        `<span class="hx-w">${isNew ? '<i class="hx-new" aria-label="new"></i>' : ''}${esc(x.t.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span></button>`;
-    }).join('');
+      const when = x.t.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      return hd + `<button type="button" class="hx-ev${isNew ? ' new' : ''}" onclick="${act}"${x.run ? ' aria-label="Show all ' + x.n + '"' : ''}><span class="hb" style="background:${hereColor(name)}">${esc(hereInitials(name))}</span>` +
+        `<span class="hx-t"><span class="hx-s"><b>${esc(first)}</b> ${esc(x.what)}</span><span class="hx-m">${isNew ? '<em>New</em> · ' : ''}${esc(x.area || 'Dashboard')} · ${esc(when)}</span></span></button>`;
+    }).join('') + (more ? `<button type="button" class="hx-older" onclick="_hxShow=${limit + 25};hxRender()">Show older changes</button>` : '');
   }
-  const places = hxPlaces().slice(0, 4);
+  const places = hxPlaces().slice(0, 5);
   const dot = { inventory: '#a78bfa', drops: '#a78bfa', storagemap: '#34d399', reference: '#34d399', todo: '#fbbf24', shopping: '#fbbf24', scripts: '#60a5fa', notes: '#60a5fa', checklists: '#60a5fa', calendar: '#60a5fa' };
-  el.innerHTML = `<div class="hx-feed home-card">
-      <div class="hx-head"><h2>What's changed</h2><span>${fresh ? fresh + ' since you were here last' : (_hxItems && _hxItems.length ? 'Newest first' : '')}</span></div>
-      <div class="hx-filters">${HX_FILTERS.map(([k, l]) => `<button type="button" class="hx-chip${_hxFilter === k ? ' on' : ''}" onclick="_hxFilter='${k}';hxRender()" aria-pressed="${_hxFilter === k}">${l}</button>`).join('')}</div>
-      <div class="hx-list">${body}</div></div>
-    <div class="hx-side">
-      <div class="home-card hx-back"><h2>Back to where you were</h2>${places.length ? places.map(p => `<button type="button" class="hx-place" onclick="hxGo(${esc(JSON.stringify(p.go))})"><i style="background:${dot[p.tab] || '#a1a1aa'}"></i><span><b>${esc(p.sub ? p.sub : p.label)}</b><small>${esc(p.sub ? p.label + ' · ' : '')}${esc(hxAgo(p.at))}</small></span></button>`).join('') : '<div class="hx-hint">Pages you open show up here.</div>'}</div>
-      <div class="home-card hx-tip"><b>Tap any change</b> to open it where it happened.</div>
-    </div>`;
+  el.innerHTML = (places.length ? `<nav class="hx-back" aria-label="Back to where you were"><span class="hx-back-l">Back to</span>${places.map(p => `<button type="button" class="hx-bk" onclick="hxGo(${esc(JSON.stringify(p.go))})" title="${esc((p.sub ? p.sub + ' · ' : '') + p.label + ' · ' + hxAgo(p.at))}"><i style="background:${dot[p.tab] || '#a1a1aa'}"></i>${esc(p.sub || p.label)}</button>`).join('')}</nav>` : '') +
+    wtHomeHTML() +
+    `<section class="hx-feed" aria-labelledby="hx-h">
+      <div class="hx-head"><h2 id="hx-h">What's changed</h2>${fresh ? `<span class="hx-count">${fresh} new</span>` : ''}
+        <div class="hx-filters" role="group" aria-label="Show">${HX_FILTERS.map(([k, l]) => `<button type="button" class="hx-chip${_hxFilter === k ? ' on' : ''}" onclick="_hxFilter='${k}';_hxShow=25;hxRender()" aria-pressed="${_hxFilter === k}">${l}</button>`).join('')}</div></div>
+      <div class="hx-list">${body}</div></section>`;
 }
+// ── PULL LIST (Dec 19) ─────────────────────────────────────────────────────
+// A pull list: the set pieces and drops to pull from storage for one show, grouped by
+// the spot each is stored at, ticked off as they're collected. Lives in the
+// Sheet's KVStore under 'pulllists':
+//   { trips: { <id>: { id, show, by, at, t, done, doneAt,
+//                      items: { <assetId>: { name, tag, drop, by, at, t, got, gotBy, gotAt, gone } } } },
+//     gone: { <tripId>: when } }
+// Every item, and each trip's own fields, carry t = when it last changed.
+// Saving reads the Sheet's copy first and keeps the newer of each, then reads
+// it back a few seconds later, so two people ticking at once never undo each
+// other. Ticking "collected" changes only the list: checking out is its own
+// button and goes through the catalogue's normal Check out.
+const WT_KEY = 'pulllists';
+let _wt = null, _wtId = '', _wtSaving = false, _wtAgain = false, _wtPollT = null, _wtLoadAt = 0, _wtState = '', _wtFinishArm = 0, _wtRetryT = null;
+function wtNow() { return Date.now(); }
+function wtCanEdit() { return typeof crewCanEdit !== 'function' || crewCanEdit('inventory'); }
+function wtMe() { try { return (typeof hereName === 'function' && hereName()) || sessionStaffName || 'Someone'; } catch (e) { return 'Someone'; } }
+function wtBlank() { return { trips: {}, gone: {} }; }
+function wtNorm(v) { v = (v && typeof v === 'object') ? v : {}; return { trips: (v.trips && typeof v.trips === 'object') ? v.trips : {}, gone: (v.gone && typeof v.gone === 'object') ? v.gone : {} }; }
+function wtCopy(v) { return JSON.parse(JSON.stringify(v)); }
+// The newer of everything, item by item. Order doesn't matter: merge(a,b) = merge(b,a).
+function wtMerge(a, b) {
+  a = wtNorm(a); b = wtNorm(b);
+  const out = { trips: {}, gone: Object.assign({}, a.gone, b.gone) };
+  new Set([...Object.keys(a.trips), ...Object.keys(b.trips)]).forEach(id => {
+    if (out.gone[id]) return;
+    const x = a.trips[id], y = b.trips[id];
+    if (!x || !y) { out.trips[id] = wtCopy(x || y); return; }
+    const head = (x.t || 0) >= (y.t || 0) ? x : y;
+    const tr = Object.assign({}, wtCopy(head), { items: {} });
+    const xi = x.items || {}, yi = y.items || {};
+    new Set([...Object.keys(xi), ...Object.keys(yi)]).forEach(k => {
+      const p = xi[k], q = yi[k];
+      tr.items[k] = wtCopy(!p ? q : !q ? p : ((p.t || 0) >= (q.t || 0) ? p : q));
+    });
+    out.trips[id] = tr;
+  });
+  return out;
+}
+// Finished lists are kept 60 days, then dropped (remembered as gone so an old
+// copy on some device can't bring them back).
+function wtPrune(v) {
+  const now = wtNow();
+  Object.values(v.trips).forEach(tr => { if (tr.done && tr.doneAt && now - tr.doneAt > 60 * 864e5) { v.gone[tr.id] = now; delete v.trips[tr.id]; } });
+  Object.keys(v.gone).forEach(id => { if (now - v.gone[id] > 365 * 864e5) delete v.gone[id]; });
+  return v;
+}
+function wtLocalGet() { try { return JSON.parse(localStorage.getItem('mmt_pulllists') || 'null'); } catch (e) { return null; } }
+function wtLocalSet() { try { localStorage.setItem('mmt_pulllists', JSON.stringify(_wt)); } catch (e) {} }
+function wtPending(on) { try { if (on === undefined) return localStorage.getItem('mmt_pulllists_pend') === '1'; if (on) localStorage.setItem('mmt_pulllists_pend', '1'); else localStorage.removeItem('mmt_pulllists_pend'); } catch (e) {} return false; }
+function wtEnsure() { if (!_wt) _wt = wtNorm(wtLocalGet()); return _wt; }
+function wtRead(ok, bad) {
+  jsonp(SCRIPT_URL + '?action=getKV&key=' + WT_KEY + '&quiet=1&_=' + Date.now(), d => {
+    if (!d || d.success === false) { if (bad) bad(d && d.error); return; }
+    ok(wtNorm(d.value));
+  }, () => { if (bad) bad(); });
+}
+// Read the Sheet's copy and fold it in (what this device changed and hasn't
+// saved yet stays, being newer).
+function wtLoad(force) {
+  wtEnsure();
+  if (!force && wtNow() - _wtLoadAt < 20000) return;
+  _wtLoadAt = wtNow();
+  wtRead(v => {
+    _wt = wtMerge(v, _wt); wtLocalSet();
+    if (wtPending()) wtSave();
+    wtRepaint();
+  });
+}
+function wtSetState(s) { _wtState = s; const el = document.getElementById('wt-state'); if (el) { el.textContent = s === 'saving' ? 'Saving…' : s === 'saved' ? 'Saved' : s === 'err' ? 'Not saved yet · safe on this device, trying again' : ''; el.className = 'wt-state ' + s; } }
+function wtSave() {
+  wtEnsure(); wtLocalSet(); wtPending(true);
+  if (_wtSaving) { _wtAgain = true; return; }
+  _wtSaving = true; wtSetState('saving');
+  const fail = () => { _wtSaving = false; wtSetState('err'); clearTimeout(_wtRetryT); _wtRetryT = setTimeout(wtSave, 6000); };
+  wtRead(fresh => {
+    const mine = wtCopy(_wt), merged = wtPrune(wtMerge(fresh, mine));
+    fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'saveKV', key: WT_KEY, value: merged }) })
+      .then(r => r.json()).then(res => {
+        if (!res || res.success === false) return fail();
+        _wtSaving = false;
+        _wt = wtMerge(merged, _wt); wtLocalSet();
+        if (_wtAgain) { _wtAgain = false; wtSave(); return; }
+        wtPending(false); wtSetState('saved');
+        setTimeout(() => { if (_wtState === 'saved') wtSetState(''); }, 2500);
+        setTimeout(() => wtVerify(mine), 4000);
+        wtRepaint();
+      }, fail);
+  }, fail);
+}
+// Someone else's save can land between our read and our write and take ours
+// out. A few seconds later, check that what we sent is still there; if not, send it again.
+function wtVerify(mine) {
+  if (_wtSaving) return;
+  wtRead(fresh => {
+    let lost = false;
+    Object.values(mine.trips).forEach(tr => {
+      const f = fresh.trips[tr.id];
+      if (fresh.gone[tr.id]) return;
+      if (!f || (f.t || 0) < (tr.t || 0)) { lost = true; return; }
+      Object.keys(tr.items || {}).forEach(k => { const a = tr.items[k], b = (f.items || {})[k]; if (!b || (b.t || 0) < (a.t || 0)) lost = true; });
+    });
+    _wt = wtMerge(fresh, _wt); wtLocalSet();
+    if (lost) wtSave(); else wtRepaint();
+  });
+}
+function wtOpenTrips() { wtEnsure(); return Object.values(_wt.trips).filter(t => t && !t.done).sort((a, b) => (b.at || 0) - (a.at || 0)); }
+function wtTrip(id) { wtEnsure(); return _wt.trips[id || _wtId] || null; }
+function wtItems(tr) { return Object.keys((tr && tr.items) || {}).map(k => Object.assign({ id: k }, tr.items[k])).filter(x => !x.gone); }
+function wtShowList(cur) {
+  const l = (typeof ivShows === 'function' ? ivShows() : []).map(s => s.name);
+  if (cur && l.indexOf(cur) < 0) l.unshift(cur);
+  return l;
+}
+function wtStage(name) { return (typeof CHILDRENS !== 'undefined' && CHILDRENS.some(s => s.name === name)) ? 'kids' : (typeof MAINSTAGE !== 'undefined' && MAINSTAGE.some(s => s.name === name)) ? 'main' : ''; }
+function wtStageChip(name) { const k = wtStage(name); return k ? `<span class="wt-stage ${k}">${k === 'kids' ? "Children's" : 'Mainstage'}</span>` : ''; }
+// Out to someone other than this trip's show (so it has to come back or be transferred first).
+function wtElsewhere(i, show) {
+  if (!i || i.drop || !ivIsOut(i)) return '';
+  const whos = (ivIsSet(i) ? ivLoans(i).map(l => l.who) : [i.currentShow]).filter(Boolean);
+  const other = whos.filter(w => String(w).toLowerCase() !== String(show || '').toLowerCase());
+  if (!other.length) return '';
+  return other[0];
+}
+function wtCounts(tr) {
+  const its = wtItems(tr), got = its.filter(x => x.got).length;
+  const away = iv && iv.loaded ? its.filter(x => !x.got && wtElsewhere(ivItem(x.id), tr.show)).length : 0;
+  return { n: its.length, got, away };
+}
+
+// ── Home card ──
+function wtHomeHTML() {
+  const open = wtOpenTrips();
+  if (!open.length) return wtCanEdit() ? `<div class="wt-start"><button type="button" class="hx-bk" onclick="wtNew()"><span aria-hidden="true">＋</span> Start a pull list</button></div>` : '';
+  if (!iv.loaded && !iv.loading && typeof loadInventoryData === 'function' && invUrl()) setTimeout(() => { Promise.resolve(loadInventoryData()).then(() => wtRepaint()); }, 0);
+  return open.slice(0, 3).map(tr => {
+    const c = wtCounts(tr), pct = c.n ? Math.round(c.got / c.n * 100) : 0;
+    return `<section class="wt-card" aria-label="Pull list for ${esc(tr.show || 'a show')}">
+      <div class="wt-ch"><span class="wt-ic" aria-hidden="true">${WT_TRUCK}</span><b>Pull list</b><span class="wt-n">${c.n ? c.got + ' of ' + c.n + ' collected' : 'Nothing on it yet'}</span></div>
+      <div class="wt-sub"><span class="wt-show">${esc(tr.show || 'No show picked')}</span>${wtStageChip(tr.show)}${c.away ? `<span class="wt-warn">${c.away} out to another show</span>` : ''}</div>
+      <div class="wt-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${c.n}" aria-valuenow="${c.got}" aria-label="Collected"><i style="width:${pct}%"></i></div>
+      <div class="wt-cb"><button type="button" class="wt-b pri" onclick="wtOpen(${esc(JSON.stringify(tr.id))})">Open list</button><button type="button" class="wt-b" onclick="wtPrint(${esc(JSON.stringify(tr.id))})">Print</button></div>
+    </section>`;
+  }).join('');
+}
+const WT_TRUCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg>';
+
+// ── The full list ──
+function wtNew() {
+  if (!wtCanEdit()) return;
+  wtEnsure();
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const shows = (typeof ivShows === 'function' ? ivShows() : []);
+  const next = shows.find(s => ivDate(s.start) >= t) || shows[0];
+  const id = 'wt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), now = wtNow();
+  _wt.trips[id] = { id, show: next ? next.name : '', by: wtMe(), at: now, t: now, done: false, items: {} };
+  wtSave(); wtOpen(id);
+}
+function wtOpen(id) {
+  _wtId = id; _wtFinishArm = 0;
+  let ov = document.getElementById('wt-ov');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'wt-ov'; ov.className = 'wt-ov';
+    ov.innerHTML = `<div class="wt-panel" role="dialog" aria-modal="true" aria-labelledby="wt-title">
+      <div class="wt-top"><b id="wt-title">Pull list</b><span class="wt-state" id="wt-state" aria-live="polite"></span><button type="button" class="wt-x" onclick="wtClose()" aria-label="Close">✕</button></div>
+      <div class="wt-body"><div id="wt-meta"></div>
+        <div class="wt-add" id="wt-add"><input id="wt-q" type="search" placeholder="Add a piece or drop: name or tag" autocomplete="off" aria-label="Add a piece or drop" oninput="wtSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();wtPickFirst();}"><div id="wt-res" class="wt-res"></div></div>
+        <div id="wt-list"></div></div>
+      <div class="wt-foot" id="wt-foot"></div></div>`;
+    ov.addEventListener('click', e => { if (e.target === ov) wtClose(); });
+    document.body.appendChild(ov);
+  }
+  ov.classList.add('open'); document.body.classList.add('wt-on');
+  wtSetState(_wtState);
+  const q = document.getElementById('wt-q'); if (q) q.value = '';
+  document.getElementById('wt-res').innerHTML = '';
+  wtPaint();
+  if (!iv.loaded && typeof loadInventoryData === 'function') Promise.resolve(loadInventoryData()).then(() => wtPaint());
+  wtLoad(true);
+  clearInterval(_wtPollT); _wtPollT = setInterval(() => { if (!_wtSaving && document.visibilityState === 'visible') wtLoad(true); }, 6000);
+}
+function wtClose() {
+  const ov = document.getElementById('wt-ov'); if (ov) ov.classList.remove('open');
+  document.body.classList.remove('wt-on'); clearInterval(_wtPollT); _wtPollT = null; _wtId = '';
+  try { if (currentTab === 'home') hxRender(); } catch (e) {}
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('wt-on')) { e.preventDefault(); wtClose(); } });
+function wtRepaint() {
+  if (document.body.classList.contains('wt-on')) wtPaint();
+  try { if (currentTab === 'home') hxRender(); } catch (e) {}
+}
+function wtGroups(tr) {
+  const groups = {};
+  wtItems(tr).forEach(x => {
+    const i = ivItem(x.id), loc = i ? String(i.location || '').trim() : '';
+    (groups[loc] = groups[loc] || []).push({ x, i });
+  });
+  return Object.keys(groups).sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b, undefined, { numeric: true }))
+    .map(loc => ({ loc, rows: groups[loc].sort((p, q) => String((p.i || p.x).name || '').localeCompare(String((q.i || q.x).name || ''))) }));
+}
+function wtMapBtn(loc, rows) {
+  if (!loc) return '';
+  const r = rows.find(r => r.i && (r.i.drop ? ivRackSpot(r.i) : (typeof whFind === 'function' && whFind(r.i.location))));
+  if (!r) return '';
+  return `<button type="button" class="wt-map" onclick="wtToMap(${esc(JSON.stringify(r.i.assetId))})">On the map</button>`;
+}
+function wtToMap(id) { const i = ivItem(id); wtClose(); if (!i) return; if (i.drop) { switchTab('drops'); ivOpenRack(id); } else whShowOnMap(id); }
+function wtStatus(x, i, show) {
+  if (!i) return `<span class="wt-st gone">No longer in the catalogue</span>`;
+  if (i.drop) return `<span class="wt-st">Drop${i.dropNo ? ' #' + esc(i.dropNo) : ''}</span>`;
+  const away = wtElsewhere(i, show);
+  if (away) { const due = ivIsSet(i) ? '' : (i.dueBack ? ' · back ' + ivFmt(i.dueBack) : ''); return `<span class="wt-st warn">Out to ${esc(away)}${due}${ivIsSet(i) ? ' · ' + ivInQty(i) + ' of ' + ivQty(i) + ' in' : ''} · arrange the transfer</span>`; }
+  if (ivIsOut(i) && !ivHasIn(i)) return `<span class="wt-st ok">Already out to ${esc(show)}</span>`;
+  return `<span class="wt-st">${ivIsSet(i) && ivIsOut(i) ? ivInQty(i) + ' of ' + ivQty(i) + ' in storage' : 'In storage'}</span>`;
+}
+function wtPaint() {
+  const tr = wtTrip(); const meta = document.getElementById('wt-meta'); if (!meta) return;
+  if (!tr) { meta.innerHTML = '<p class="wt-empty">This pull list was finished or removed on another device.</p>'; document.getElementById('wt-list').innerHTML = ''; document.getElementById('wt-foot').innerHTML = ''; document.getElementById('wt-add').hidden = true; return; }
+  const can = wtCanEdit() && !tr.done, c = wtCounts(tr);
+  document.getElementById('wt-add').hidden = !can;
+  const shows = wtShowList(tr.show);
+  meta.innerHTML = `<div class="wt-mrow"><label class="wt-fl" for="wt-show">For</label>
+      ${can ? `<select id="wt-show" class="wt-sel" onchange="wtSetShow(this.value)">${shows.map(n => `<option value="${esc(n)}"${n === tr.show ? ' selected' : ''}>${esc(n)}${wtStage(n) === 'kids' ? " · Children's" : wtStage(n) === 'main' ? ' · Mainstage' : ''}</option>`).join('')}</select>` : `<b class="wt-show">${esc(tr.show || '—')}</b>`}
+      ${can ? '' : wtStageChip(tr.show)}<span class="wt-n">${c.got} of ${c.n} collected</span></div>
+    <div class="wt-bar"><i style="width:${c.n ? Math.round(c.got / c.n * 100) : 0}%"></i></div>
+    ${!iv.loaded ? '<p class="wt-hint">Loading the catalogue…</p>' : ''}`;
+  const groups = wtGroups(tr);
+  document.getElementById('wt-list').innerHTML = !groups.length ? `<p class="wt-empty">${can ? 'Search above to add the pieces and drops to collect. They\'ll be grouped by where they\'re stored.' : 'Nothing on this list yet.'}</p>`
+    : groups.map(g => `<div class="wt-g"><div class="wt-gh"><span>${g.loc ? esc(g.loc) : 'Location unknown'} <small>${g.rows.length}</small></span>${wtMapBtn(g.loc, g.rows)}</div>
+      ${g.rows.map(({ x, i }) => `<div class="wt-it${x.got ? ' got' : ''}">
+        <button type="button" class="wt-ph" onclick="wtOpenItem(${esc(JSON.stringify(x.id))})" aria-label="Open ${esc((i || x).name || x.id)} in the catalogue">${i ? ivPhoto(i, 's40') : '<div class="iv-ph s40 none"></div>'}</button>
+        <div class="wt-tx"><div class="wt-nm">${esc((i || x).name || x.id)}${i && +i.quantity > 1 ? ' <small>×' + esc(i.quantity) + '</small>' : ''}</div>
+          <div class="wt-tg">${esc((i && (i.tagId || i.assetId)) || x.tag || x.id)} · ${wtStatus(x, i, tr.show)}</div>
+          ${x.got && x.gotBy ? `<div class="wt-by">Collected by ${esc(x.gotBy)}</div>` : ''}</div>
+        ${can ? `<button type="button" class="wt-rm" onclick="wtRemove(${esc(JSON.stringify(x.id))})" aria-label="Take ${esc((i || x).name || x.id)} off the list">✕</button>` : ''}
+        <button type="button" class="wt-ck${x.got ? ' on' : ''}" role="checkbox" aria-checked="${x.got ? 'true' : 'false'}" aria-label="Collected: ${esc((i || x).name || x.id)}" ${can ? `onclick="wtToggle(${esc(JSON.stringify(x.id))})"` : 'disabled'}>${x.got ? '✓' : ''}</button>
+      </div>`).join('')}</div>`).join('');
+  const out = wtItems(tr).filter(x => x.got).map(x => ivItem(x.id)).filter(i => i && !i.drop && ivHasIn(i));
+  document.getElementById('wt-foot').innerHTML = tr.done ? '<p class="wt-hint">This pull list is finished.</p>' : `
+    ${can ? `<button type="button" class="wt-b pri" onclick="wtCheckOut()" ${out.length ? '' : 'aria-disabled="true"'}>${out.length ? 'Check out the ' + out.length + ' collected to ' + esc(tr.show || 'the show') : 'Check out collected pieces'}</button>` : ''}
+    <button type="button" class="wt-b" onclick="wtPrint()">Print</button>
+    ${can ? `<button type="button" class="wt-b${_wtFinishArm ? ' arm' : ''}" onclick="wtFinish()">${_wtFinishArm ? 'Tap again to finish' : 'Finish list'}</button>` : ''}
+    <p class="wt-hint">Ticking a box only marks it collected. Checking out uses the catalogue's normal Check out.</p>`;
+}
+function wtOpenItem(id) { wtClose(); hxGo((ivItem(id) && ivItem(id).drop ? 'drops:' : 'inventory:') + id); }
+function wtSetShow(name) { const tr = wtTrip(); if (!tr || !wtCanEdit()) return; tr.show = name; tr.t = wtNow(); wtSave(); wtPaint(); }
+function wtToggle(id) {
+  const tr = wtTrip(); if (!tr || !wtCanEdit() || tr.done) return;
+  const x = tr.items[id]; if (!x) return;
+  x.got = !x.got; x.t = wtNow();
+  if (x.got) { x.gotBy = wtMe(); x.gotAt = x.t; } else { delete x.gotBy; delete x.gotAt; }
+  wtSave(); wtPaint();
+}
+function wtRemove(id) { const tr = wtTrip(); if (!tr || !wtCanEdit()) return; const x = tr.items[id]; if (!x) return; x.gone = true; x.got = false; x.t = wtNow(); wtSave(); wtPaint(); }
+function wtAdd(id) {
+  const tr = wtTrip(), i = ivItem(id); if (!tr || !i || !wtCanEdit() || tr.done) return;
+  const now = wtNow(), had = tr.items[i.assetId];
+  tr.items[i.assetId] = { name: i.name, tag: i.tagId || '', drop: !!i.drop, by: wtMe(), at: had && !had.gone ? had.at : now, t: now, got: !!(had && !had.gone && had.got) };
+  if (tr.items[i.assetId].got && had) { tr.items[i.assetId].gotBy = had.gotBy; tr.items[i.assetId].gotAt = had.gotAt; }
+  wtSave(); wtPaint();
+  const q = document.getElementById('wt-q'); if (q) { q.value = ''; q.focus(); } document.getElementById('wt-res').innerHTML = '';
+}
+function wtFind(q) {
+  q = String(q || '').trim().toLowerCase(); if (!q) return [];
+  const words = q.split(/\s+/);
+  return allItems.filter(i => { const h = [i.name, i.tagId, i.assetId, i.location, i.category, i.kind, i.dropNo ? '#' + i.dropNo : ''].join(' ').toLowerCase(); return words.every(w => h.indexOf(w) > -1); }).slice(0, 8);
+}
+function wtSearch() {
+  const tr = wtTrip(), q = document.getElementById('wt-q').value, res = document.getElementById('wt-res');
+  if (!q.trim()) { res.innerHTML = ''; return; }
+  if (!iv.loaded) { res.innerHTML = '<p class="wt-hint">Loading the catalogue…</p>'; return; }
+  const hits = wtFind(q);
+  res.innerHTML = !hits.length ? '<p class="wt-hint">Nothing matches.</p>' : hits.map(i => { const on = tr && tr.items[i.assetId] && !tr.items[i.assetId].gone; return `<button type="button" class="wt-hit" ${on ? 'disabled' : `onclick="wtAdd(${esc(JSON.stringify(i.assetId))})"`}>${ivPhoto(i, 's40')}<span class="wt-tx"><span class="wt-nm">${esc(i.name)}</span><span class="wt-tg">${esc(i.tagId || i.assetId)} · ${esc(i.drop ? 'Drop' : (i.location || 'Location unknown'))}</span></span><span class="wt-add-l">${on ? 'On the list' : '＋ Add'}</span></button>`; }).join('');
+}
+function wtPickFirst() { const b = document.querySelector('#wt-res .wt-hit:not([disabled])'); if (b) b.click(); }
+function wtFinish() {
+  const tr = wtTrip(); if (!tr || !wtCanEdit()) return;
+  if (!_wtFinishArm) { _wtFinishArm = 1; wtPaint(); setTimeout(() => { if (_wtFinishArm) { _wtFinishArm = 0; wtPaint(); } }, 4000); return; }
+  _wtFinishArm = 0; tr.done = true; tr.doneAt = wtNow(); tr.t = tr.doneAt;
+  wtSave(); wtClose(); toast('Pull list finished');
+}
+function wtCheckOut() {
+  const tr = wtTrip(); if (!tr) return;
+  const ids = wtItems(tr).filter(x => x.got).map(x => ivItem(x.id)).filter(i => i && !i.drop && ivHasIn(i)).map(i => i.assetId);
+  if (!ids.length) { toast('Tick the pieces you collected first (drops aren\'t checked out)'); return; }
+  const show = tr.show;
+  wtClose(); switchTab('inventory');
+  ivOpenCheckOut(ids);
+  const s = (typeof ivShows === 'function' ? ivShows() : []).find(s => s.name === show);
+  if (iv.co && s) { iv.co.mode = 'show'; iv.co.show = s.name; iv.co.due = s.end; iv.co.dueTouched = false; ivRenderOv(); }
+}
+function wtPrint(id) {
+  const tr = wtTrip(id || _wtId); if (!tr) return;
+  const c = wtCounts(tr), stage = wtStage(tr.show);
+  const rows = wtGroups(tr).map(g => `<h2>${g.loc ? esc(g.loc) : 'Location unknown'} <span>${g.rows.length}</span></h2>` + g.rows.map(({ x, i }) => {
+    const away = i && wtElsewhere(i, tr.show);
+    return `<div class="r"><span class="b">${x.got ? '✓' : ''}</span><div><b>${esc((i || x).name || x.id)}${i && +i.quantity > 1 ? ' ×' + esc(i.quantity) : ''}</b> <span class="t">${esc((i && (i.tagId || i.assetId)) || x.tag || x.id)}</span>${away ? `<div class="w">Out to ${esc(away)}: arrange the transfer</div>` : ''}${!i ? '<div class="w">No longer in the catalogue</div>' : ''}</div></div>`;
+  }).join('')).join('');
+  const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pull list: ${esc(tr.show || '')}</title><style>
+    body{font:12pt Arial,Helvetica,sans-serif;color:#000;margin:.5in}h1{font-size:18pt;margin:0}p.m{margin:4pt 0 14pt;color:#333}
+    h2{font-size:12pt;margin:14pt 0 4pt;padding-bottom:3pt;border-bottom:1.5pt solid #000}h2 span{font-weight:400;color:#555}
+    .r{display:flex;gap:10pt;align-items:flex-start;padding:5pt 0;border-bottom:.5pt solid #bbb;break-inside:avoid}
+    .b{width:14pt;height:14pt;border:1.2pt solid #000;flex:none;text-align:center;line-height:14pt;font-weight:700}
+    .t{font:10pt 'Courier New',monospace;color:#333}.w{font-size:10pt;margin-top:2pt}
+  </style></head><body><h1>Pull list: ${esc(tr.show || '')}</h1><p class="m">${stage === 'kids' ? "Children's Theatre · " : stage === 'main' ? 'Mainstage · ' : ''}${c.got} of ${c.n} collected · printed ${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</p>
+  ${rows || '<p>Nothing on this list yet.</p>'}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},250);};<\/script></body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) { toast('Allow pop-ups to print'); return; }
+  w.document.open(); w.document.write(doc); w.document.close();
+}
+
 // What changed on the storage map, in words (base: before this device's edits).
 function whDescribe(base, mine) {
   const out = [], B = {}; (base && base.spots || []).forEach(s => { B[s.id] = s; });
@@ -17628,8 +18085,6 @@ function ivRender() {
       ${ivDrops() ? '' : `<button class="iv-btn iv-desk-only" onclick="ivOpen({v:'outnow'})">Out now <span class="iv-badge${late.length ? ' late' : ''}">${out.length}${late.length ? ' · ' + late.length + ' late' : ''}</span></button>`}
       <button class="iv-btn iv-desk-only" onclick="ivOpenScan()">Scan</button>
       ${ivDrops() ? `<button class="iv-btn iv-desk-only" onclick="ivOpenRack()">Map</button>` : ''}
-      <button class="iv-btn iv-desk-only" onclick="ivOpenLabels()">Labels</button>
-      ${ivDrops() ? '' : `<button class="iv-btn iv-desk-only" onclick="ivOpen({v:'history'})">History</button>`}
       <button class="iv-btn pri iv-desk-only" onclick="ivOpenAdd()">${IV_ICON.plus} ${ivDrops() ? 'Add drop' : 'Add item'}</button>
       <button class="iv-btn iv-phone-only" onclick="ivOpenScan()">Scan</button>
       <button class="iv-ib pri iv-phone-only" aria-label="${ivDrops() ? 'Add a drop' : 'Add an item'}" onclick="ivOpenAdd()">${IV_ICON.plus}</button>
@@ -17697,8 +18152,8 @@ function ivRowHTML(i) {
 function ivDeskBody(list, out, late, cats) {
   const side = (k, label, n, extra) => `<button class="iv-sideitem${iv.status === k && !iv.cat ? ' on' : ''}"${extra || ''} onclick="ivSetStatus('${k}', true)">${label} <small>${n}</small></button>`;
   const catBtn = c => `<button class="iv-sideitem${iv.cat === c ? ' on' : ''}" onclick="ivSetCat(${ivJ(iv.cat === c ? '' : c)})">${ivE(c)} <small>${ivAll().filter(i => ivGroupOf(i) === c).length}</small></button>`;
-  const sideHTML = `<div class="iv-side">${ivDrops() ? `${side('all', 'All drops', ivAll().length)}<h4 style="padding-top:16px">NEEDS ATTENTION</h4>${ivNeedBtns()}` : `<h4>STATUS</h4>${side('all', 'All', ivAll().length)}${side('in', 'In storage', ivAll().filter(ivHasIn).length)}${side('out', 'Out', out.length)}${side('late', 'Past due', late.length, ' style="color:var(--iv-late)"')}`}
-    <h4 style="padding-top:16px">${ivDrops() ? 'KIND' : 'CATEGORY'}</h4>${cats.map(catBtn).join('')}
+  const sideHTML = `<div class="iv-side">${ivDrops() ? `${side('all', 'All drops', ivAll().length)}<h4 style="padding-top:16px">NEEDS ATTENTION</h4>${ivNeedBtns()}` : ''}
+    <h4${ivDrops() ? ' style="padding-top:16px"' : ''}>${ivDrops() ? 'KIND' : 'CATEGORY'}</h4>${cats.map(catBtn).join('')}
     ${ivDrops() ? '' : `<h4 style="padding-top:16px">SPOT</h4>${ivSpotKeys().map(o => `<button class="iv-sideitem${iv.spot === o.k ? ' on' : ''}${o.k.startsWith('__') ? ' dim' : ''}" onclick="iv.spot=${ivJ(iv.spot === o.k ? '' : o.k)};ivRender()"><span class="iv-sidelbl">${ivE(ivSpotLabel(o.k))}</span> <small>${o.n}</small></button>`).join('')}`}
     ${ivDrops() ? `<h4 style="padding-top:16px">CATEGORY</h4>${ivDcats().filter(c => ivAll().some(i => ivCatList(i).includes(c))).map(c => `<button class="iv-sideitem${iv.dcat === c ? ' on' : ''}" onclick="iv.dcat=${ivJ(iv.dcat === c ? '' : c)};ivRender()">${ivE(c)} <small>${ivAll().filter(i => ivCatList(i).includes(c)).length}</small></button>`).join('')}` : ''}</div>`;
   const cards = list.length ? `<div class="iv-grid">${list.map(i => {
@@ -17715,20 +18170,21 @@ function ivDeskBody(list, out, late, cats) {
     const bar = `<div class="iv-dbar"><button class="iv-btn sm" onclick="ivDropPref('side', !ivDropPrefs().side)">${ivDropPrefs().side ? '‹ Hide filters' : 'Filters ›'}</button>
       ${iv.multi ? `<button class="iv-btn sm pri" onclick="ivSelectShown()">Select all ${list.length}</button><button class="iv-btn sm" onclick="ivMultiOff()">Done</button>` : `<button class="iv-btn sm" onclick="ivMultiOn()">Select several</button>`}
       ${iv.need ? `<span class="iv-hint" style="margin:0 0 0 6px"><b>${list.length}</b> with ${ivE(IV_NEEDS[iv.need].toLowerCase())}</span>` : ''}
-      <span style="flex:1"></span><span class="iv-hint" style="margin:0">Size</span>
-      ${[['s', 'Small'], ['m', 'Medium'], ['l', 'List']].map(([k, l]) => `<button class="iv-chip${v === k ? ' on' : ''}" onclick="ivDropPref('view','${k}')">${l}</button>`).join('')}</div>`;
+      <span style="flex:1"></span><span class="seg" role="group" aria-label="Size">${[['s', 'Small'], ['m', 'Medium'], ['l', 'List']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" onclick="ivDropPref('view','${k}')">${l}</button>`).join('')}</span></div>`;
     const body = v === 'l' ? (list.length ? `<div class="iv-list">${list.map(ivRowHTML).join('')}</div>` : cards) : cards;
     return `<div class="iv-body iv-dbody ${ivDropPrefs().side ? '' : 'noside'} v-${v}">${ivDropPrefs().side ? sideHTML : ''}<div>${bar}${body}</div></div>`;
   }
   const it = iv.detail && ivItem(iv.detail);
   const pane = it ? `<div class="iv-pscrim" onclick="ivClosePane()"></div><div class="iv-pane" role="dialog" aria-label="${ivE(it.name)}"><div class="iv-pane-top"><button class="iv-btn sm" onclick="ivClosePane()">✕ Close</button></div>${ivItemHTML(it, true)}</div>` : '';
   const pv = ivPView();
-  const sideOn = (iv.v_side || ivViewPrefs().side) !== 'hide', nOn = (iv.status && iv.status !== 'all' ? 1 : 0) + (iv.cat ? 1 : 0) + (iv.spot ? 1 : 0);
+  const sideOn = (iv.v_side || ivViewPrefs().side) !== 'hide', nOn = (iv.cat ? 1 : 0) + (iv.spot ? 1 : 0);
+  const stat = (k, label, n) => `<button class="${(iv.status || 'all') === k ? 'on' : ''}" onclick="ivSetStatus('${k}')"${(iv.status || 'all') === k ? ' aria-pressed="true"' : ''}>${label} <small>${n}</small></button>`;
+  const statusRow = `<div class="iv-statrow"><div class="seg" role="group" aria-label="Status">${stat('all', 'All', ivAll().length)}${stat('in', 'In storage', ivAll().filter(ivHasIn).length)}${stat('out', 'Out', out.length)}${stat('late', 'Past due', late.length)}</div></div>`;
   const bar = `<div class="iv-dbar"><button class="iv-btn sm" onclick="ivViewSet('side', ${sideOn ? "'hide'" : "'show'"})">${sideOn ? '‹ Hide filters' : 'Show filters' + (nOn ? ' (' + nOn + ' on)' : '')}</button><span class="iv-hint" style="margin:0"><b>${list.length}</b> shown${iv.spot ? ' · in ' + ivE(ivSpotLabel(iv.spot)) + ` <button class="iv-btn ghost sm" onclick="iv.spot='';ivRender()">Clear</button>` : ''}</span><span style="flex:1"></span>
     <select class="iv-chip" aria-label="Order" onchange="ivViewSet('order',this.value)">${Object.keys(IV_ORDERS).map(k => `<option value="${k}"${ivOrder() === k ? ' selected' : ''}>${IV_ORDERS[k]}</option>`).join('')}</select>
-    <button class="iv-chip${pv === 'grid' ? ' on' : ''}" onclick="ivViewSet('pview','grid')">Grid</button><button class="iv-chip${pv === 'list' ? ' on' : ''}" onclick="ivViewSet('pview','list')">List</button></div>`;
+    <span class="seg" role="group" aria-label="Layout"><button class="${pv === 'grid' ? 'on' : ''}" onclick="ivViewSet('pview','grid')">Grid</button><button class="${pv === 'list' ? 'on' : ''}" onclick="ivViewSet('pview','list')">List</button></span></div>`;
   const mid = pv === 'list' && list.length ? `<div class="iv-list iv-dlist">${ivSectioned(list)}</div>` : cards;
-  return `<div class="iv-body${it ? ' haspane' : ''}${sideOn ? '' : ' noside'}">${sideOn ? sideHTML : ''}<div>${bar}${mid}</div>${pane}</div>`;
+  return `<div class="iv-body${it ? ' haspane' : ''}${sideOn ? '' : ' noside'}">${sideOn ? sideHTML : ''}<div>${statusRow}${bar}${mid}</div>${pane}</div>`;
 }
 
 function ivDropPrefs() { try { return Object.assign({ side: true, view: 's' }, JSON.parse(localStorage.getItem('mmt_drops_prefs') || '{}')); } catch (e) { return { side: true, view: 's' }; } }
@@ -26502,12 +26958,15 @@ function spCard(sh, quiet) {
     ${body}
   </div>`;
 }
+var _spKind = 'all';
+function spSegOn(btn) { document.querySelectorAll('#sp-seg > button').forEach(b => b.classList.toggle('on', b === btn)); renderScriptsHome(); }
 function renderScriptsHome() {
   const el = document.getElementById('sp-shows');
   if (!el) return;
   if (typeof MAINSTAGE === 'undefined' || !allShows().length) { el.innerHTML = '<div class="sp-empty">Loading shows…</div>'; renderSavedScripts(); return; }
   const q = String((document.getElementById('sp-find') || {}).value || '').trim().toLowerCase();
-  const keep = sh => !q || sh.name.toLowerCase().includes(q) || String(hubRec(showSlug(sh.name)).scriptName || '').toLowerCase().includes(q);
+  const kindOk = sh => _spKind === 'all' || (_spKind === 'main' ? sh.type === 'Mainstage' : sh.type !== 'Mainstage');
+  const keep = sh => kindOk(sh) && (!q || sh.name.toLowerCase().includes(q) || String(hubRec(showSlug(sh.name)).scriptName || '').toLowerCase().includes(q));
   const g = spGroups();
   const sec = (title, list, open, quiet) => {
     list = list.filter(keep);

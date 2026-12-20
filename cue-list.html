@@ -1916,7 +1916,18 @@ function fetchCues(showLoading){
       // Editing started while this was on its way: it's older than what's
       // being edited, so it mustn't replace it.
       if (editMode || editSaving || clPending()) return;
-      if (!d || !d.success || !d.cueData){ setStatus('no cue data', 'stale'); render(); return; }
+      if (d && d.success && !d.cueData) {
+        // A new show with nothing saved yet: start it empty, ready to add to.
+        applyPayload({ cueTypes: [], cues: [], annotations: {} });
+        _clLastDoc = { doc: clEmptyDoc(), rev: typeof d.rev === 'number' ? d.rev : 0 };
+        if (typeof d.safeSaves === 'boolean') _clSafe = d.safeSaves;
+        loadedRev = _clLastDoc.rev; lastHash = '';
+        lastOk = Date.now();
+        render(); tickStatus();
+        if (getAdds().length) flushAdds();
+        return;
+      }
+      if (!d || !d.success || !d.cueData){ setStatus(d && d.error ? 'Sheet error: ' + String(d.error).slice(0, 60) : 'no cue data', 'stale'); render(); return; }
       const hash = JSON.stringify([d.cueData.cues, d.cueData.cueTypes, d.cueData.presets]);
       const same = hash === lastHash;
       applyPayload(d.cueData);
@@ -3231,8 +3242,8 @@ function restoreSnap(idx, _try){
   if (!sn || !sn.data){ toast('That snapshot is missing'); return; }
   if (!_try && !confirm('Put back the set changes from this snapshot (' + sn.moveCount + ' moves)?\n\nCue positions and other cues are left as they are. The current version is saved to History first, so this can be undone.')) return;
   jsonp(SCRIPT_URL + '?action=getCueData&scriptId=' + encodeURIComponent(scriptId) + '&_=' + Date.now(), d => {
-    if (!d || !d.success || !d.cueData){ toast('Could not reach the Sheet'); return; }
-    const fresh = d.cueData;
+    if (!d || !d.success){ toast(d && d.error ? 'The Sheet said: ' + String(d.error).slice(0, 100) : 'Could not reach the Sheet'); return; }
+    const fresh = d.cueData || clEmptyDoc();
     saveSnap(fresh, 'before restoring on the cue sheet');
     const byId = {};
     (sn.data.cues || []).forEach(c => { if (c && c.type === SHIFT_TYPE_ID) byId[c.id] = c.moves || []; });
@@ -5423,9 +5434,9 @@ function saveMoveEdits(forceRead){
   pKeys.forEach(k => { oursP[k] = JSON.parse(JSON.stringify(presets[k] || {})); });
   const oursL = {};
   lIds.forEach(id => { const c = cues.find(x => String(x.id) === String(id)); if (c) oursL[id] = String(c.cueLine || ''); });
-  const offline = () => {
+  const offline = (msg) => {
     editSaving = false;
-    if (el){ el.className = 'edit-state error'; el.textContent = 'Not saved yet — no signal. Your edits are safe on this device; trying again.'; }
+    if (el){ el.className = 'edit-state error'; el.textContent = (typeof msg === 'string' && msg) || 'Not saved yet — no signal. Your edits are safe on this device; trying again.'; }
     clRetrySave();
   };
 
@@ -5485,6 +5496,7 @@ function saveMoveEdits(forceRead){
       if (!res.success) {
         if (el){ el.className = 'edit-state error'; el.textContent = res.reload ? 'Reload this page to save — your edits are safe on this device'
           : /50000|maximum/i.test(res.error || '') ? 'Too big for the Sheet — the Sheet script needs its update. Edits are safe here.'
+          : res.error ? 'Not saved — the Sheet said: ' + String(res.error).slice(0, 140) + '. Retrying; your edits are safe on this device'
           : 'Not saved — retrying. Your edits are safe on this device'; }
         if (!res.reload) setTimeout(() => saveMoveEdits(true), 8000);
         return;
@@ -5536,21 +5548,40 @@ function saveMoveEdits(forceRead){
       if (_saveAgain) { saveMoveEdits(); return; }
       if (!editMode) schedulePoll();
       render();
-    }).catch(offline);
+    }).catch(() => offline());
   };
 
   if (!forceRead && _clSafe === true && _clLastDoc && typeof _clLastDoc.rev === 'number') { go(JSON.parse(JSON.stringify(_clLastDoc.doc)), _clLastDoc.rev); return; }
   jsonp(SCRIPT_URL + '?action=getCueData&scriptId=' + encodeURIComponent(scriptId) + '&_=' + Date.now(), d => {
-    if (!d || !d.success || !d.cueData) return offline();
+    const got = clSheetDoc(d);
+    if (!got) return offline(clWhyNot(d, 'Edits'));
     if (typeof d.safeSaves === 'boolean') _clSafe = d.safeSaves;
-    const r0 = typeof d.rev === 'number' ? d.rev : (d.cueData._rev || 0);
-    _clLastDoc = { doc: JSON.parse(JSON.stringify(d.cueData)), rev: r0 };
-    go(d.cueData, r0);
-  }, offline);
+    _clLastDoc = { doc: JSON.parse(JSON.stringify(got.doc)), rev: got.rev };
+    go(got.doc, got.rev);
+  }, () => offline());
 }
 
 // Saves on its own a moment after you stop typing, no Done needed.
 let _clAutoT = null, _clWarned = {}, _clLastDoc = null;
+
+// What the Sheet holds for this show, as { doc, rev }. A show nobody has saved
+// yet comes back as success with no data: that is an empty show at rev 0, and
+// the first save goes in on top of it. (It used to count as a failure, so the
+// first cues of a new show never saved and the page said "no signal".)
+// null = the Sheet couldn't be read.
+function clEmptyDoc() { return { cueTypes: JSON.parse(JSON.stringify(cueTypes)), cues: [], annotations: {} }; }
+function clSheetDoc(d) {
+  if (!d || !d.success) return null;
+  if (!d.cueData) return { doc: clEmptyDoc(), rev: typeof d.rev === 'number' ? d.rev : 0, empty: true };
+  return { doc: d.cueData, rev: typeof d.rev === 'number' ? d.rev : (d.cueData._rev || 0) };
+}
+// Why a save didn't go in, in plain words. No answer at all = no signal;
+// an answer with an error = the Sheet's own reason.
+function clWhyNot(d, what) {
+  if (d && d.error) return what + ' not saved yet — the Sheet said: ' + String(d.error).slice(0, 140) + '. Safe on this device; trying again.';
+  if (d) return what + ' not saved yet — the Sheet sent an answer it couldn\'t use. Safe on this device; trying again.';
+  return null;
+}
 
 // ── CAST & CREW (shared: app.html and cue-list.html — keep in step) ─────────
 // One list of names per show, pasted in once and offered wherever someone fills
@@ -6613,7 +6644,9 @@ function flushAdds(forceRead){
       if (res.conflict && res.cueData && _addLoops < 8) { _addLoops++; _clLastDoc = { doc: JSON.parse(JSON.stringify(res.cueData)), rev: res.rev }; return go(res.cueData, res.rev); }
       editSaving = false;
       if (res.conflict || res.unknown || res.busy) { if (++_addLoops > 8) { _addLoops = 0; return fail('Busy — retrying'); } return flushAdds(true); }
-      if (!res.success) return fail(res.reload ? 'Reload this page to save — the new cue is safe on this device' : 'New cue not saved — retrying. It\'s safe on this device');
+      if (!res.success) return fail(res.reload ? 'Reload this page to save — the new cue is safe on this device'
+        : res.error ? 'New cue not saved — the Sheet said: ' + String(res.error).slice(0, 140) + '. Retrying; it\'s safe on this device'
+        : 'New cue not saved — retrying. It\'s safe on this device');
       _addLoops = 0; _addN = 0;
       if (typeof res.rev === 'number') { data._rev = res.rev; _clSafe = true; }
       // Only what went out leaves the queue; anything added meanwhile stays.
@@ -6630,11 +6663,11 @@ function flushAdds(forceRead){
   };
   if (!forceRead && _clSafe === true && _clLastDoc && typeof _clLastDoc.rev === 'number') { go(JSON.parse(JSON.stringify(_clLastDoc.doc)), _clLastDoc.rev); return; }
   jsonp(SCRIPT_URL + '?action=getCueData&scriptId=' + encodeURIComponent(scriptId) + '&_=' + Date.now(), d => {
-    if (!d || !d.success || !d.cueData) return fail();
+    const got = clSheetDoc(d);
+    if (!got) return fail(clWhyNot(d, 'New cue'));
     if (typeof d.safeSaves === 'boolean') _clSafe = d.safeSaves;
-    const r0 = typeof d.rev === 'number' ? d.rev : (d.cueData._rev || 0);
-    _clLastDoc = { doc: JSON.parse(JSON.stringify(d.cueData)), rev: r0 };
-    go(d.cueData, r0);
+    _clLastDoc = { doc: JSON.parse(JSON.stringify(got.doc)), rev: got.rev };
+    go(got.doc, got.rev);
   }, () => fail());
 }
 
@@ -8554,6 +8587,6 @@ function clVerReady(tag, once){
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clVerCheck(); });
 setTimeout(clVerCheck, 4000);
 </script>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">11.16 v1</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.19 v1</div>
 </body>
 </html>
