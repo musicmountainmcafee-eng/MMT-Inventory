@@ -2525,13 +2525,15 @@ body:has(.iv-pane) .iv-toast, body:has(.iv-pane) .toast { bottom: calc(84px + en
   .wt-res:not(:empty) { margin-top: 6px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
   .wt-hit { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--border); }
   .wt-hit:first-child { border-top: 0; } .wt-hit:hover { background: var(--bg); } .wt-hit[disabled] { cursor: default; opacity: .6; }
+  .wt-own-i { width: 40px; height: 40px; border-radius: 8px; border: 1.5px dashed var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 18px; color: var(--purple); flex: none; box-sizing: border-box; }
+  .wt-ph-c { flex: none; width: 44px; height: 44px; border-radius: 8px; border: 1.5px dashed var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); box-sizing: border-box; }
   .wt-add-l { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--purple); flex: none; }
   .wt-g { margin-top: 14px; }
   .wt-gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-muted); padding-bottom: 6px; border-bottom: 1px solid var(--border); }
   .wt-gh small { font-weight: 600; opacity: .8; margin-left: 4px; }
   .wt-map { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--purple); padding: 4px 2px; }
   .wt-it { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-  .wt-ph { all: unset; cursor: pointer; flex: none; border-radius: 8px; }
+  .wt-ph { all: unset; cursor: pointer; flex: none; border-radius: 8px; padding: 0 !important; margin: 0 !important; min-width: 0 !important; min-height: 0 !important; height: auto !important; border: 0 !important; background: none !important; box-shadow: none !important; }
   .wt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .wt-nm { font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; } .wt-nm small { font-weight: 500; color: var(--text-muted); }
   .wt-tg { font-size: 12.5px; color: var(--text-muted); overflow-wrap: anywhere; }
@@ -8243,7 +8245,7 @@ html:not([data-theme="dark"]) .hub-card, html:not([data-theme="dark"]) .home-sho
 
   </div>
 </div>
-<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.19 v1</div>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#999;z-index:999;pointer-events:none;background:white;padding:2px 6px;border-radius:4px;">12.19 v2</div>
 
 <script>
 // ── PERF: single copy of the MMT logo ───────────────────────────────────────
@@ -17624,7 +17626,7 @@ function wtOpen(id) {
     ov.innerHTML = `<div class="wt-panel" role="dialog" aria-modal="true" aria-labelledby="wt-title">
       <div class="wt-top"><b id="wt-title">Pull list</b><span class="wt-state" id="wt-state" aria-live="polite"></span><button type="button" class="wt-x" onclick="wtClose()" aria-label="Close">✕</button></div>
       <div class="wt-body"><div id="wt-meta"></div>
-        <div class="wt-add" id="wt-add"><input id="wt-q" type="search" placeholder="Add a piece or drop: name or tag" autocomplete="off" aria-label="Add a piece or drop" oninput="wtSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();wtPickFirst();}"><div id="wt-res" class="wt-res"></div></div>
+        <div class="wt-add" id="wt-add"><input id="wt-q" type="search" placeholder="Add a piece, a drop, or type anything" autocomplete="off" aria-label="Add a piece or drop" oninput="wtSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();wtPickFirst();}"><div id="wt-res" class="wt-res"></div></div>
         <div id="wt-list"></div></div>
       <div class="wt-foot" id="wt-foot"></div></div>`;
     ov.addEventListener('click', e => { if (e.target === ov) wtClose(); });
@@ -17649,13 +17651,17 @@ function wtRepaint() {
   if (document.body.classList.contains('wt-on')) wtPaint();
   try { if (currentTab === 'home') hxRender(); } catch (e) {}
 }
+// Things typed in by hand (not in the catalogue) are their own group, last.
+const WT_TYPED = '\u0001typed';
+function wtGroupName(loc) { return loc === WT_TYPED ? 'Typed in' : loc ? esc(loc) : 'Location unknown'; }
 function wtGroups(tr) {
   const groups = {};
   wtItems(tr).forEach(x => {
-    const i = ivItem(x.id), loc = i ? String(i.location || '').trim() : '';
+    const i = x.custom ? null : ivItem(x.id), loc = x.custom ? WT_TYPED : i ? String(i.location || '').trim() : '';
     (groups[loc] = groups[loc] || []).push({ x, i });
   });
-  return Object.keys(groups).sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b, undefined, { numeric: true }))
+  const rank = k => k === WT_TYPED ? 2 : !k ? 1 : 0;
+  return Object.keys(groups).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, { numeric: true }))
     .map(loc => ({ loc, rows: groups[loc].sort((p, q) => String((p.i || p.x).name || '').localeCompare(String((q.i || q.x).name || ''))) }));
 }
 function wtMapBtn(loc, rows) {
@@ -17666,6 +17672,7 @@ function wtMapBtn(loc, rows) {
 }
 function wtToMap(id) { const i = ivItem(id); wtClose(); if (!i) return; if (i.drop) { switchTab('drops'); ivOpenRack(id); } else whShowOnMap(id); }
 function wtStatus(x, i, show) {
+  if (x.custom) return `<span class="wt-st">Typed in${x.by ? ' by ' + esc(x.by) : ''}</span>`;
   if (!i) return `<span class="wt-st gone">No longer in the catalogue</span>`;
   if (i.drop) return `<span class="wt-st">Drop${i.dropNo ? ' #' + esc(i.dropNo) : ''}</span>`;
   const away = wtElsewhere(i, show);
@@ -17686,11 +17693,11 @@ function wtPaint() {
     ${!iv.loaded ? '<p class="wt-hint">Loading the catalogue…</p>' : ''}`;
   const groups = wtGroups(tr);
   document.getElementById('wt-list').innerHTML = !groups.length ? `<p class="wt-empty">${can ? 'Search above to add the pieces and drops to collect. They\'ll be grouped by where they\'re stored.' : 'Nothing on this list yet.'}</p>`
-    : groups.map(g => `<div class="wt-g"><div class="wt-gh"><span>${g.loc ? esc(g.loc) : 'Location unknown'} <small>${g.rows.length}</small></span>${wtMapBtn(g.loc, g.rows)}</div>
+    : groups.map(g => `<div class="wt-g"><div class="wt-gh"><span>${wtGroupName(g.loc)} <small>${g.rows.length}</small></span>${wtMapBtn(g.loc, g.rows)}</div>
       ${g.rows.map(({ x, i }) => `<div class="wt-it${x.got ? ' got' : ''}">
-        <button type="button" class="wt-ph" onclick="wtOpenItem(${esc(JSON.stringify(x.id))})" aria-label="Open ${esc((i || x).name || x.id)} in the catalogue">${i ? ivPhoto(i, 's40') : '<div class="iv-ph s40 none"></div>'}</button>
+        ${x.custom ? '<div class="wt-ph-c" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></div>' : `<button type="button" class="wt-ph" onclick="wtOpenItem(${esc(JSON.stringify(x.id))})" aria-label="Open ${esc((i || x).name || x.id)} in the catalogue">${i ? ivPhoto(i, 's40') : '<div class="iv-ph s40 none"></div>'}</button>`}
         <div class="wt-tx"><div class="wt-nm">${esc((i || x).name || x.id)}${i && +i.quantity > 1 ? ' <small>×' + esc(i.quantity) + '</small>' : ''}</div>
-          <div class="wt-tg">${esc((i && (i.tagId || i.assetId)) || x.tag || x.id)} · ${wtStatus(x, i, tr.show)}</div>
+          <div class="wt-tg">${x.custom ? '' : esc((i && (i.tagId || i.assetId)) || x.tag || x.id) + ' · '}${wtStatus(x, i, tr.show)}</div>
           ${x.got && x.gotBy ? `<div class="wt-by">Collected by ${esc(x.gotBy)}</div>` : ''}</div>
         ${can ? `<button type="button" class="wt-rm" onclick="wtRemove(${esc(JSON.stringify(x.id))})" aria-label="Take ${esc((i || x).name || x.id)} off the list">✕</button>` : ''}
         <button type="button" class="wt-ck${x.got ? ' on' : ''}" role="checkbox" aria-checked="${x.got ? 'true' : 'false'}" aria-label="Collected: ${esc((i || x).name || x.id)}" ${can ? `onclick="wtToggle(${esc(JSON.stringify(x.id))})"` : 'disabled'}>${x.got ? '✓' : ''}</button>
@@ -17728,11 +17735,20 @@ function wtFind(q) {
 function wtSearch() {
   const tr = wtTrip(), q = document.getElementById('wt-q').value, res = document.getElementById('wt-res');
   if (!q.trim()) { res.innerHTML = ''; return; }
-  if (!iv.loaded) { res.innerHTML = '<p class="wt-hint">Loading the catalogue…</p>'; return; }
+  const own = `<button type="button" class="wt-hit wt-own" onclick="wtAddCustom()"><span class="wt-own-i" aria-hidden="true">＋</span><span class="wt-tx"><span class="wt-nm">Add “${esc(q.trim().slice(0, 120))}”</span><span class="wt-tg">As its own line, not from the catalogue</span></span></button>`;
+  if (!iv.loaded) { res.innerHTML = '<p class="wt-hint">Loading the catalogue…</p>' + own; return; }
   const hits = wtFind(q);
-  res.innerHTML = !hits.length ? '<p class="wt-hint">Nothing matches.</p>' : hits.map(i => { const on = tr && tr.items[i.assetId] && !tr.items[i.assetId].gone; return `<button type="button" class="wt-hit" ${on ? 'disabled' : `onclick="wtAdd(${esc(JSON.stringify(i.assetId))})"`}>${ivPhoto(i, 's40')}<span class="wt-tx"><span class="wt-nm">${esc(i.name)}</span><span class="wt-tg">${esc(i.tagId || i.assetId)} · ${esc(i.drop ? 'Drop' : (i.location || 'Location unknown'))}</span></span><span class="wt-add-l">${on ? 'On the list' : '＋ Add'}</span></button>`; }).join('');
+  res.innerHTML = (!hits.length ? '' : hits.map(i => { const on = tr && tr.items[i.assetId] && !tr.items[i.assetId].gone; return `<button type="button" class="wt-hit" ${on ? 'disabled' : `onclick="wtAdd(${esc(JSON.stringify(i.assetId))})"`}>${ivPhoto(i, 's40')}<span class="wt-tx"><span class="wt-nm">${esc(i.name)}</span><span class="wt-tg">${esc(i.tagId || i.assetId)} · ${esc(i.drop ? 'Drop' : (i.location || 'Location unknown'))}</span></span><span class="wt-add-l">${on ? 'On the list' : '＋ Add'}</span></button>`; }).join('')) + own;
 }
-function wtPickFirst() { const b = document.querySelector('#wt-res .wt-hit:not([disabled])'); if (b) b.click(); }
+function wtAddCustom() {
+  const tr = wtTrip(), q = document.getElementById('wt-q'); if (!tr || !q || !wtCanEdit() || tr.done) return;
+  const name = q.value.trim().replace(/\s+/g, ' ').slice(0, 120); if (!name) return;
+  const now = wtNow(), id = 'c' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+  tr.items[id] = { name, custom: true, by: wtMe(), at: now, t: now, got: false };
+  wtSave(); wtPaint();
+  q.value = ''; q.focus(); document.getElementById('wt-res').innerHTML = '';
+}
+function wtPickFirst() { const b = document.querySelector('#wt-res .wt-hit:not([disabled]):not(.wt-own)') || document.querySelector('#wt-res .wt-own'); if (b) b.click(); }
 function wtFinish() {
   const tr = wtTrip(); if (!tr || !wtCanEdit()) return;
   if (!_wtFinishArm) { _wtFinishArm = 1; wtPaint(); setTimeout(() => { if (_wtFinishArm) { _wtFinishArm = 0; wtPaint(); } }, 4000); return; }
@@ -17752,9 +17768,9 @@ function wtCheckOut() {
 function wtPrint(id) {
   const tr = wtTrip(id || _wtId); if (!tr) return;
   const c = wtCounts(tr), stage = wtStage(tr.show);
-  const rows = wtGroups(tr).map(g => `<h2>${g.loc ? esc(g.loc) : 'Location unknown'} <span>${g.rows.length}</span></h2>` + g.rows.map(({ x, i }) => {
+  const rows = wtGroups(tr).map(g => `<h2>${wtGroupName(g.loc)} <span>${g.rows.length}</span></h2>` + g.rows.map(({ x, i }) => {
     const away = i && wtElsewhere(i, tr.show);
-    return `<div class="r"><span class="b">${x.got ? '✓' : ''}</span><div><b>${esc((i || x).name || x.id)}${i && +i.quantity > 1 ? ' ×' + esc(i.quantity) : ''}</b> <span class="t">${esc((i && (i.tagId || i.assetId)) || x.tag || x.id)}</span>${away ? `<div class="w">Out to ${esc(away)}: arrange the transfer</div>` : ''}${!i ? '<div class="w">No longer in the catalogue</div>' : ''}</div></div>`;
+    return `<div class="r"><span class="b">${x.got ? '✓' : ''}</span><div><b>${esc((i || x).name || x.id)}${i && +i.quantity > 1 ? ' ×' + esc(i.quantity) : ''}</b> ${x.custom ? '' : `<span class="t">${esc((i && (i.tagId || i.assetId)) || x.tag || x.id)}</span>`}${away ? `<div class="w">Out to ${esc(away)}: arrange the transfer</div>` : ''}${!i && !x.custom ? '<div class="w">No longer in the catalogue</div>' : ''}</div></div>`;
   }).join('')).join('');
   const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pull list: ${esc(tr.show || '')}</title><style>
     body{font:12pt Arial,Helvetica,sans-serif;color:#000;margin:.5in}h1{font-size:18pt;margin:0}p.m{margin:4pt 0 14pt;color:#333}
