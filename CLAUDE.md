@@ -13,3 +13,7 @@
   Never keep old copies of pages in the site itself: an old page left online
   can still save over current data. Restore = check out the backup's files
   and push them to main as a new commit.
+- Whenever you ask the owner to test or look at something, give the full
+  clickable link to that exact page (e.g.
+  https://musicmountainmcafee-eng.github.io/MMT-Inventory/app-dev.html),
+  not just the file name.
