@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MMT Capture</title>
 <!--
-  MMT Capture 1.5
+  MMT Capture 1.4
   Live HDMI capture feed (USB capture card) with the MMT Show Timer laid over it.
 
   Setup: keep this file in the same folder as timer.html.
@@ -130,9 +130,6 @@ button:active{transform:scale(.98)}
       <input type="range" id="hgt" min="5" max="100" step="1">
     </label>
   </div>
-  <label>TV edge margin <output id="o-safe"></output>
-    <input type="range" id="safe" min="0" max="10" step="0.5">
-  </label>
   <label>Timer opacity <output id="o-op"></output>
     <input type="range" id="op" min="30" max="100" step="1">
   </label>
@@ -163,9 +160,9 @@ button:active{transform:scale(.98)}
 <script>
 (function(){
 'use strict';
-var CAPTURE_VERSION='1.5';
+var CAPTURE_VERSION='1.4';
 var KEY='mmt-capture-cfg-v1';
-var DEF={cx:.815,cy:.85,w:.32,h:.24,op:1,dim:1,scrim:.5,fit:'contain',res:1080,cam:'',safe:.05};
+var DEF={cx:.815,cy:.85,w:.32,h:.24,op:1,dim:1,scrim:.5,fit:'contain',res:1080,cam:''};
 
 function $(id){return document.getElementById(id)}
 function clamp(x,a,b){return Math.min(b,Math.max(a,x))}
@@ -206,17 +203,10 @@ function apply(){
   S.w=clamp(num(S.w,DEF.w),.08,1);S.h=clamp(num(S.h,DEF.h),.05,1);
   S.cx=clamp(num(S.cx,DEF.cx),0,1);S.cy=clamp(num(S.cy,DEF.cy),0,1);
   S.op=clamp(num(S.op,1),.3,1);S.dim=clamp(num(S.dim,1),.2,1);S.scrim=clamp(num(S.scrim,.5),0,1);
-  // TVs often crop the edges of the picture (overscan), which cut the timer off
-  // at the bottom and sides. The timer box is kept inside a margin from the
-  // screen edges ("TV edge margin"); the box as set is remembered unchanged.
-  S.safe=clamp(num(S.safe,DEF.safe),0,.12);
-  var bl=S.cx-S.w/2,bt=S.cy-S.h/2,br=bl+S.w,bb=bt+S.h,m=S.safe;
-  bl=Math.max(bl,m);bt=Math.max(bt,m);br=Math.min(br,1-m);bb=Math.min(bb,1-m);
-  if(br-bl<.08){br=Math.min(1,bl+.08)}if(bb-bt<.05){bb=Math.min(1,bt+.05)}
-  var l=bl*100,t=bt*100,w=(br-bl)*100,h=(bb-bt)*100;
+  var l=(S.cx-S.w/2)*100,t=(S.cy-S.h/2)*100,w=S.w*100,h=S.h*100;
   [tf,edit].forEach(function(el){el.style.left=l+'vw';el.style.top=t+'vh';el.style.width=w+'vw';el.style.height=h+'vh'});
   scrim.style.width=(w*1.5)+'vw';scrim.style.height=(h*1.6)+'vh';
-  scrim.style.left=(l+w/2-w*.75)+'vw';scrim.style.top=(t+h/2-h*.8)+'vh';
+  scrim.style.left=(S.cx*100-w*.75)+'vw';scrim.style.top=(S.cy*100-h*.8)+'vh';
   scrim.style.opacity=S.scrim;
   tf.style.opacity=S.op;
   v.style.filter=S.dim<1?'brightness('+S.dim+')':'none';
@@ -226,7 +216,6 @@ function syncUI(){
   $('size').value=Math.round(S.w*100);$('o-size').textContent=Math.round(S.w*100)+'%';
   $('wid').value=Math.round(S.w*100);$('o-w').textContent=Math.round(S.w*100)+'%';
   $('hgt').value=Math.round(S.h*100);$('o-h').textContent=Math.round(S.h*100)+'%';
-  $('safe').value=Math.round(S.safe*200)/2;$('o-safe').textContent=(Math.round(S.safe*200)/2)+'%';
   $('op').value=Math.round(S.op*100);$('o-op').textContent=Math.round(S.op*100)+'%';
   $('scr').value=Math.round(S.scrim*100);$('o-scrim').textContent=Math.round(S.scrim*100)+'%';
   $('dim').value=Math.round(S.dim*100);$('o-dim').textContent=Math.round(S.dim*100)+'%';
@@ -307,14 +296,13 @@ $('hgt').addEventListener('input',function(){var t=S.cy-S.h/2;S.h=clamp(num(this
 // one tap: the full width of the screen, the bottom third
 $('third').addEventListener('click',function(){S.w=1;S.h=1/3;S.cx=.5;S.cy=1-1/6;changed()});
 $('op').addEventListener('input',function(){S.op=num(this.value,100)/100;changed()});
-$('safe').addEventListener('input',function(){S.safe=num(this.value,5)/100;changed()});
 $('scr').addEventListener('input',function(){S.scrim=num(this.value,50)/100;changed()});
 $('dim').addEventListener('input',function(){S.dim=num(this.value,100)/100;changed()});
 $('fit').addEventListener('change',function(){S.fit=this.value;changed()});
 $('res').addEventListener('change',function(){S.res=parseInt(this.value,10)||1080;save();startCam()});
 $('cam').addEventListener('change',function(){S.cam=this.value;save();startCam()});
 $('reset').addEventListener('click',function(){
-  ['cx','cy','w','h','op','dim','scrim','fit','safe'].forEach(function(q){S[q]=DEF[q]});changed();
+  ['cx','cy','w','h','op','dim','scrim','fit'].forEach(function(q){S[q]=DEF[q]});changed();
 });
 $('reload').addEventListener('click',function(){loadTimer()});
 $('fs').addEventListener('click',toggleFS);
