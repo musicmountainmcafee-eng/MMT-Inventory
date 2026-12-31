@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MMT Staffing</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MMT Staffing">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  MMT Staffing. Who is on each position, for every date.
+
+  Stands alone: it only READS the dashboard's show list (names and run dates) and
+  never writes to the dashboard or the timer. The schedule lives in its own Sheet,
+  through apps-script/Staffing-Code.gs. PINs are checked there, never in this page.
+  With API_URL empty the page is a trial copy that saves on this device only.
+-->
+<style>
+:root { --ink:#111; --muted:#55555c; --line:#e4e4e7; --soft:#efeff1; --bg:#f4f4f5; --open:#FFCB70; --openInk:#4A2B00; --openRow:#FFF3DC; --full:#D5EBD9; --fullInk:#1C5229; --diff:#DCE9F8; --diffInk:#0E3C6B; --red:#a3231a; }
+* { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, -apple-system, sans-serif; font-size:15px; font-variant-numeric:tabular-nums; -webkit-tap-highlight-color:transparent; }
+button, select, input { font-family:inherit; color:inherit; }
+button { cursor:pointer; border:0; background:none; padding:0; }
+button:disabled { cursor:default; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #2563A8; outline-offset:2px; }
+h1, h2, p { margin:0; }
+.top { position:sticky; top:0; z-index:5; background:#111; color:#fff; padding-top:env(safe-area-inset-top); }
+.top-in { display:flex; align-items:center; gap:10px; min-height:60px; padding:8px 12px 8px 16px; }
+.top img { width:42px; height:34px; object-fit:contain; }
+.top .t { font-size:17px; font-weight:700; }
+.top .sp { flex:1; }
+.top .me { font-size:13px; color:#c9c9cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dk { min-height:44px; padding:0 14px; border-radius:999px; background:#333338; color:#fff; font-size:13px; font-weight:600; white-space:nowrap; }
+.tabs { display:flex; }
+.tabs button { color:#d4d4d8; font-size:14px; font-weight:600; min-height:44px; }
+.tabs span { display:inline-block; padding:10px 16px; border-radius:999px; white-space:nowrap; }
+.tabs .on span { background:#fff; color:#111; }
+.nav { position:fixed; left:0; right:0; bottom:0; z-index:5; background:#111; padding-bottom:env(safe-area-inset-bottom); }
+.nav .tabs { height:64px; } .nav button { flex:1; }
+.bar { padding:10px 16px; font-size:14px; line-height:1.4; background:#e6e6ea; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
+.bar.bad { background:#fbe4e1; color:#6f1710; }
+.bar button { min-height:40px; padding:0 14px; border-radius:999px; background:#fff; font-weight:600; font-size:14px; }
+main { padding:10px 10px 130px; }
+.in { padding:0 4px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.rnd { width:44px; height:44px; border-radius:999px; background:#fff; font-size:20px; flex:none; }
+.pill { min-height:44px; padding:0 16px; border-radius:999px; background:#fff; font-size:14px; font-weight:600; }
+.main { display:block; width:100%; min-height:50px; padding:0 18px; border-radius:999px; background:#111; color:#fff; font-size:15px; font-weight:600; }
+.main:disabled { background:#77777e; }
+.sec { display:block; width:100%; min-height:48px; padding:0 18px; border-radius:999px; background:#fff; border:1px solid #d4d4d8; font-size:15px; font-weight:600; }
+.lnk { min-height:44px; padding:0 6px; font-size:14px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.lnk.red { color:var(--red); }
+.tag { flex:none; padding:5px 10px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; }
+.o { background:var(--open); color:var(--openInk); } .f { background:var(--full); color:var(--fullInk); } .p { background:var(--soft); color:#44444a; }
+.hd { display:flex; align-items:center; gap:6px; }
+.hd h1 { flex:1; font-size:21px; font-weight:700; letter-spacing:-.01em; padding-left:6px; }
+.key { display:flex; flex-wrap:wrap; gap:6px 14px; padding:6px 6px 10px; font-size:12px; color:var(--muted); }
+.key span { display:inline-flex; align-items:center; gap:6px; } .key i { font-style:normal; min-width:22px; height:15px; line-height:15px; border-radius:4px; text-align:center; font-weight:700; font-size:11px; }
+.dow, .grid7 { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+.dow div { padding:6px 0; text-align:center; font-size:12px; font-weight:600; color:#5f5f66; }
+.day { display:flex; flex-direction:column; align-items:stretch; gap:3px; min-width:0; min-height:50px; padding:3px 2px 5px; border-top:1px solid var(--soft); }
+.day.out { background:var(--bg); } .day.sel { box-shadow:inset 0 0 0 2px #111; }
+.num { align-self:center; min-width:20px; padding:1px 4px; border-radius:999px; font-size:12px; font-weight:500; color:#6b6b72; text-align:center; }
+.has .num { font-weight:700; color:#111; } .today .num { background:#111; color:#fff; font-weight:700; }
+.chip { display:flex; justify-content:space-between; padding:2px 4px; border-radius:5px; font-size:11px; line-height:14px; font-weight:600; white-space:nowrap; }
+.sub { font-size:16px; font-weight:700; margin:18px 6px 8px; }
+.row { display:flex; align-items:center; gap:10px; width:100%; min-height:58px; padding:8px 14px; text-align:left; background:#fff; border-bottom:1px solid var(--soft); }
+.card > .row:last-child { border-bottom:0; }
+.row b { display:block; font-size:15px; font-weight:600; } .row small { display:block; margin-top:2px; font-size:13px; color:var(--muted); }
+.row .g { flex:1; min-width:0; overflow-wrap:anywhere; } .row .pos { width:62px; flex:none; font-size:14px; font-weight:600; color:var(--muted); } .row .act { flex:none; font-size:13px; font-weight:600; color:#333; }
+.row.op { background:var(--openRow); } .row.off { color:#6b6b72; } .row.off small { color:#6b6b72; } .row.now { background:var(--full); }
+.who { font-size:16px; font-weight:600; } .who.na { color:#6b6b72; font-weight:500; }
+.note { padding:12px 14px; font-size:14px; line-height:1.45; color:var(--muted); }
+.fld { display:block; margin:0 2px 14px; font-size:13px; font-weight:600; color:var(--muted); }
+.fld select, .fld input, select.big { display:block; width:100%; height:50px; margin-top:6px; padding:0 12px; border:1px solid #c9c9cf; border-radius:12px; background:#fff; color:#111; font-size:16px; font-weight:500; }
+.two { display:flex; gap:10px; } .two > * { flex:1; min-width:0; }
+.seg { display:flex; gap:3px; margin:12px 0; padding:3px; border-radius:999px; background:var(--line); }
+.seg button { flex:1 1 auto; min-height:44px; padding:0 10px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; } .seg .on { background:#fff; }
+.stack > * + * { margin-top:10px; }
+.err { margin:0 2px 12px; padding:10px 12px; border-radius:12px; background:#fbe4e1; color:#6f1710; font-size:14px; line-height:1.4; }
+.veil { position:fixed; top:0; right:0; bottom:0; left:0; z-index:20; background:rgba(0,0,0,.5); display:flex; flex-direction:column; justify-content:flex-end; }
+.sheet { position:relative; display:flex; flex-direction:column; max-height:88%; background:#fff; border-radius:22px 22px 0 0; }
+.sh-h { display:flex; align-items:flex-start; gap:10px; padding:18px 14px 12px 20px; border-bottom:1px solid var(--line); }
+.sh-h h2 { font-size:19px; } .sh-h p { margin-top:3px; font-size:14px; color:var(--muted); line-height:1.35; } .sh-h > div { flex:1; min-width:0; }
+.sh-b { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:4px 8px calc(20px + env(safe-area-inset-bottom)); } .sh-b.pad { padding:16px 16px calc(24px + env(safe-area-inset-bottom)); }
+.cancel { min-height:44px; padding:0 16px; border-radius:999px; background:var(--soft); font-size:14px; font-weight:600; }
+.pick { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:50px; padding:6px 12px; border-bottom:1px solid var(--soft); text-align:left; } .pick b { font-size:16px; font-weight:600; } .pick span { font-size:13px; text-align:right; } .pick:disabled { color:#6b6b72; } .pick.now { background:var(--full); border-radius:10px; }
+.bigb { display:block; width:100%; min-height:58px; padding:10px 18px; border-radius:16px; text-align:left; font-size:16px; font-weight:600; background:#fff; border:1px solid #c9c9cf; } .bigb small { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--muted); } .bigb.k { background:#111; color:#fff; border-color:#111; }
+.toast { position:fixed; z-index:30; left:12px; right:12px; bottom:calc(76px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:10px; min-height:56px; padding:8px 8px 8px 16px; border-radius:16px; background:#111; color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.3); font-size:14px; line-height:1.35; } .toast span { flex:1; } .toast button { min-height:44px; padding:0 16px; border-radius:999px; background:#fff; color:#111; font-size:14px; font-weight:700; }
+.pinbox { width:300px; margin:24px auto; padding:22px; border-radius:20px; background:#fff; border:1px solid var(--line); text-align:center; } .pinbox img { width:92px; height:75px; object-fit:contain; } .pinbox h1 { margin:10px 0 4px; font-size:18px; } .pinbox p { font-size:14px; color:var(--muted); line-height:1.4; }
+.dots { display:flex; justify-content:center; gap:12px; margin:16px 0; } .dots i { width:13px; height:13px; border-radius:50%; border:2px solid #111; } .dots .on { background:#111; }
+.pad { } .keys { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .keys button { height:54px; border:1px solid var(--line); border-radius:14px; background:var(--bg); font-size:20px; font-weight:600; } .keys .w { font-size:14px; }
+.foot { padding:18px 6px 0; font-size:12px; color:#6b6b72; }
+.wide { display:none; }
+#build-tag { position:fixed; bottom:2px; right:8px; font-size:11px; color:#8b8b92; z-index:6; pointer-events:none; }
+@media (min-width:900px) {
+  .phone { display:none !important; } .wide { display:block; } .top .wide.tabs { display:flex; flex:1; gap:2px; margin-left:12px; }
+  .top-in { padding:8px 22px; gap:12px; } .top .t { font-size:18px; } .top .me { font-size:14px; }
+  main { padding:18px 22px 60px; } .in { padding:0; }
+  .cols { display:flex; align-items:flex-start; gap:20px; } .cols > section { flex:1; min-width:0; } .cols > aside { width:370px; flex:none; position:sticky; top:78px; }
+  .hd h1 { font-size:24px; flex:none; margin-right:8px; } .hd .key { margin-left:auto; font-size:13px; padding:0; }
+  .day { min-height:88px; padding:6px; gap:4px; border-top-color:var(--line); border-right:1px solid var(--soft); } .day .num { align-self:flex-start; font-size:13px; }
+  .ev { display:block; width:100%; padding:5px 7px; border-radius:8px; text-align:left; font-size:12px; line-height:1.3; } .ev.sel { box-shadow:inset 0 0 0 2px #111; } .ev b { display:flex; justify-content:space-between; gap:4px; font-weight:700; } .ev span span { display:block; } .ev em { display:block; font-style:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .narrow { max-width:620px; margin:0 auto; }
+  .tools { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:14px; } .tools select.big { width:auto; min-width:300px; margin:0; } .tools .seg { margin:0; } .tools .key { margin-left:auto; font-size:13px; padding:0; } .tools .pill { border:1px solid #d4d4d8; }
+  .scroll { overflow-x:auto; } table { width:100%; border-collapse:separate; border-spacing:0; } th, td { border-bottom:1px solid var(--line); padding:5px 2px; } tbody tr:last-child > * { border-bottom:0; }
+  thead th { padding:8px 2px; font-size:12px; line-height:1.4; font-weight:500; min-width:88px; } thead th b, thead th span { display:block; white-space:nowrap; } thead th.te { background:var(--soft); }
+  .c1, .c2 { position:sticky; z-index:2; background:#fff; text-align:left !important; } .c1 { left:0; width:74px; min-width:74px !important; padding-left:14px !important; font-size:14px !important; font-weight:700 !important; white-space:nowrap; } .c2 { left:74px; min-width:190px !important; padding-right:10px !important; box-shadow:6px 0 8px -8px rgba(0,0,0,.35); font-size:13px !important; }
+  .cell { display:block; width:100%; min-height:50px; padding:4px 5px; border-radius:9px; font-size:12px; font-weight:500; color:#333; line-height:1.25; } .cell:not(:disabled):hover { background:var(--soft); } .cell.o { background:var(--open); color:var(--openInk); font-weight:700; } .cell.d { background:var(--diff); color:var(--diffInk); font-weight:700; } .cell.o:hover, .cell.d:hover { filter:brightness(.96); }
+  .whole { display:block; width:100%; min-height:50px; padding:5px 12px; border:1px solid #d4d4d8; border-radius:12px; text-align:left; background:#fff; } .whole b { display:block; font-size:14px; font-weight:600; } .whole small { font-size:12px; color:var(--muted); }
+  .toast { left:50%; right:auto; transform:translateX(-50%); width:560px; bottom:24px; }
+  .veil { justify-content:center; align-items:center; } .sheet { width:460px; border-radius:22px; }
+}
+@media (max-width:899px) { .top .wide { display:none !important; } }
+@media (max-width:374px) { .top .me { display:none; } }
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<div id="bars" role="status"></div>
+<main id="app"><p class="note">Loading the schedule…</p></main>
+<nav class="nav phone" id="nav" aria-label="Main"></nav>
+<div id="sheet"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="build-tag">12.31 v1</div>
+<script>
+'use strict';
+const API_URL = '';   // the MMT Staffing script's web app address (ends in /exec). Empty = trial copy.
+const SHOWS_URL = 'https://script.google.com/macros/s/AKfycbzVONJuSlGzl04FZCzd3h45V2AsKC3HkqI6eeaujMetaDGkeGctL9IolMkJNBeJA7BaBg/exec?action=getKV&key=showlist';   // read only
+/* ── ENGINE START ── the same block sits in staffing.html and apps-script/Staffing-Code.gs.
+   Every change to the schedule goes through sfApply, on the page and again in the
+   Sheet's script, so both always follow the same rules. ── */
+const SF_POS = ['PSM', 'ASM', 'Sound', 'Lights', 'QLab', 'Spot 1', 'Spot 2', 'Deck'];
+const SF_NA = 'Not needed';
+const SF_KINDS = ['Show', 'Tech', 'Dress', 'Event'];
+const SF_GAP = 120;   // minutes: dates closer together than this can't share a person
+function sfClean(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[=+@-]+/, '').trim().slice(0, n || 80); }
+function sfKey(v) { return sfClean(v).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function sfMins(t) { const p = String(t).split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function sfTime(t) { const p = String(t).split(':'), h = Number(p[0]); return (h % 12 || 12) + (p[1] === '00' ? '' : ':' + p[1]) + (h < 12 ? ' AM' : ' PM'); }
+function sfOkDate(d) { return /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) && sfShift(d, 0) === d; }
+function sfOkTime(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+function sfDow(d) { const p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); }
+function sfShift(d, n) { const p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+function sfDay(d) { const p = d.split('-').map(Number); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][sfDow(d)] + ', ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][p[1] - 1] + ' ' + p[2]; }
+function sfLive(r) { return !r.st; }
+function sfWhen(r) { return sfDay(r.date) + ', ' + sfTime(r.time); }
+function sfSort(rows) { return rows.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : sfMins(a.time) - sfMins(b.time) || (a.show < b.show ? -1 : 1)); }
+/* Why this person can't take this spot ('' when they can). */
+function sfBusy(rows, row, pos, name) {
+  const k = name.toLowerCase();
+  for (let i = 0; i < SF_POS.length; i++) if (i !== pos && row.s[i].toLowerCase() === k) return 'Already on ' + SF_POS[i];
+  for (const o of rows) if (o.id !== row.id && o.date === row.date && sfLive(o) && Math.abs(sfMins(o.time) - sfMins(row.time)) < SF_GAP && o.s.some(x => x.toLowerCase() === k)) return 'At ' + o.show + ', ' + sfTime(o.time);
+  return '';
+}
+/* The performances of a run. Mainstage: Fri 8, Sat 3 and 8, Sun 3. Children's: Sat 11 and 1
+   (and Fridays, for the summer runs that open on one). */
+function sfPerfs(sh) {
+  const out = [], kids = sh.stage === 'kids', fri = kids && sfDow(sh.start) === 5;
+  for (let d = sh.start, n = 0; d <= sh.end && n < 200; d = sfShift(d, 1), n++) {
+    const w = sfDow(d), times = kids ? (w === 6 || (fri && w === 5) ? ['11:00', '13:00'] : []) : w === 5 ? ['20:00'] : w === 6 ? ['15:00', '20:00'] : w === 0 ? ['15:00'] : [];
+    times.forEach(t => out.push({ id: sfKey(sh.name) + '_' + d + '_' + t.replace(':', ''), date: d, time: t }));
+  }
+  return out;
+}
+/* Brings in the dashboard's shows. Adds what's missing, never touches a filled date,
+   and never brings back a date somebody took off. */
+function sfSync(st, shows, today) {
+  const have = {}, want = {}, added = {}; let n = 0;
+  st.rows.forEach(r => { have[r.id] = r; });
+  const list = (shows || []).map(s => ({ name: sfClean(s.name), start: String(s.start || ''), end: String(s.end || ''), stage: s.stage === 'kids' ? 'kids' : 'main' }))
+    .filter(s => s.name && sfOkDate(s.start) && sfOkDate(s.end) && s.end >= s.start);
+  if (!list.length) return { n: 0 };
+  list.forEach(s => sfPerfs(s).forEach(p => {
+    want[p.id] = 1;
+    if (p.date < today) return;
+    const r = have[p.id];
+    if (r) { if (r.st === 'Dropped') { r.st = ''; n++; } return; }
+    st.rows.push({ id: p.id, date: p.date, time: p.time, show: s.name, kind: 'Show', stage: s.stage, s: SF_POS.map(() => ''), note: '', st: '' });
+    added[s.name] = (added[s.name] || 0) + 1; n++;
+  }));
+  st.rows.forEach(r => { if (r.date >= today && sfLive(r) && !want[r.id] && r.id.indexOf('x-') !== 0 && r.s.every(x => !x)) { r.st = 'Dropped'; n++; } });
+  sfSort(st.rows);
+  const names = Object.keys(added);
+  return { n: n, log: n ? 'Brought in dates from the dashboard' + (names.length ? ': ' + names.map(k => k + ' (' + added[k] + ')').join(', ') : '') : '' };
+}
+function sfApply(st, op, today) {
+  const row = id => st.rows.find(r => r.id === id), bad = error => ({ n: 0, error: error });
+  const person = n => { n = sfClean(n, 60); return n; };
+  if (op.t === 'set') {
+    const skipped = []; let n = 0; const done = [];
+    (op.cells || []).slice(0, 600).forEach(c => {
+      const r = row(c.id), p = Number(c.pos), to = c.to === SF_NA ? SF_NA : person(c.to), from = String(c.from || '');
+      if (!r || !sfLive(r) || !(p >= 0 && p < SF_POS.length)) { skipped.push({ id: c.id, why: 'That date was taken off' }); return; }
+      if (r.s[p] === to) return;
+      if (r.s[p] !== from) { skipped.push({ id: r.id, why: sfWhen(r) + ': someone just changed ' + SF_POS[p] + ' to ' + (r.s[p] || 'open') }); return; }
+      const why = to && to !== SF_NA ? sfBusy(st.rows, r, p, to) : '';
+      if (why) { skipped.push({ id: r.id, why: to + ' ' + sfWhen(r) + ': ' + why }); return; }
+      r.s[p] = to; n++; done.push(SF_POS[p] + ' → ' + (to || 'open') + ', ' + r.show + ', ' + sfWhen(r));
+      if (to && to !== SF_NA && !st.staff.some(x => x.toLowerCase() === to.toLowerCase())) st.staff.push(to);
+    });
+    st.staff.sort();
+    return { n: n, skipped: skipped, log: n ? done[0] + (n > 1 ? ' and ' + (n - 1) + ' more' : '') : '' };
+  }
+  if (op.t === 'add') {
+    let n = 0, first = null; const dup = [];
+    const rows = (op.rows || []).slice(0, 60);
+    for (const a of rows) {
+      const r = { id: 'x-' + sfClean(a.id, 40).replace(/[^\w-]/g, ''), date: String(a.date), time: String(a.time), show: sfClean(a.show), kind: SF_KINDS.indexOf(a.kind) < 0 ? 'Event' : a.kind, stage: a.stage === 'kids' ? 'kids' : a.stage === 'main' ? 'main' : '', s: SF_POS.map(() => ''), note: sfClean(a.note, 200), st: '' };
+      if (!r.show) return bad('Give it a name.');
+      if (!sfOkDate(r.date) || !sfOkTime(r.time)) return bad('Check the date and time.');
+      if (row(r.id)) continue;
+      if (st.rows.some(o => sfLive(o) && o.date === r.date && o.time === r.time && o.show === r.show)) { dup.push({ id: r.id, why: r.show + ' already has ' + sfWhen(r) }); continue; }
+      st.rows.push(r); n++; first = first || r;
+    }
+    sfSort(st.rows);
+    return { n: n, skipped: dup, log: n ? 'Added ' + first.show + ', ' + sfWhen(first) + (n > 1 ? ' and ' + (n - 1) + ' more' : '') : '' };
+  }
+  if (op.t === 'edit') {
+    const r = row(op.id); if (!r || !sfLive(r)) return bad('That date was taken off.');
+    if (!sfOkDate(String(op.date)) || !sfOkTime(String(op.time))) return bad('Check the date and time.');
+    const was = sfWhen(r), next = Object.assign({}, r, { date: op.date, time: op.time });
+    if (st.rows.some(o => o.id !== r.id && sfLive(o) && o.date === next.date && o.time === next.time && o.show === r.show)) return bad(r.show + ' already has ' + sfWhen(next) + '.');
+    if (next.date !== r.date || next.time !== r.time) for (let i = 0; i < SF_POS.length; i++) { const v = r.s[i]; if (!v || v === SF_NA) continue; const why = sfBusy(st.rows, next, i, v); if (why) return bad(v + ' can\'t be there then. ' + why + '.'); }
+    r.date = next.date; r.time = next.time; r.note = sfClean(op.note, 200); sfSort(st.rows);
+    return { n: 1, log: 'Changed ' + r.show + ', ' + was + ' to ' + sfWhen(r) + (r.note ? ' (' + r.note + ')' : '') };
+  }
+  if (op.t === 'remove') { let n = 0, one = null; (op.ids || []).forEach(id => { const r = row(id); if (r && sfLive(r)) { r.st = 'Removed'; n++; one = one || r; } }); return n ? { n: n, log: 'Took off ' + one.show + ', ' + sfWhen(one) + (n > 1 ? ' and ' + (n - 1) + ' more' : '') } : bad('That date is already off.'); }
+  if (op.t === 'restore') {
+    const r = row(op.id); if (!r) return bad('That date is gone.'); if (sfLive(r)) return { n: 0 };
+    const open = []; r.s.forEach((v, i) => { if (v && v !== SF_NA && sfBusy(st.rows, r, i, v)) { r.s[i] = ''; open.push({ id: r.id, why: v + ' is busy then, so ' + SF_POS[i] + ' is open' }); } });
+    r.st = ''; return { n: 1, skipped: open, log: 'Put back ' + r.show + ', ' + sfWhen(r) };
+  }
+  if (op.t === 'staffAdd') {
+    const v = person(op.name); if (v.split(' ').length < 2) return bad('Add a first and last name.');
+    if (v.toLowerCase() === SF_NA.toLowerCase()) return bad('Use a different name.');
+    if (st.staff.some(x => x.toLowerCase() === v.toLowerCase())) return bad(v + ' is already on the list.');
+    st.staff.push(v); st.staff.sort(); return { n: 1, log: 'Added ' + v + ' to the staff list' };
+  }
+  if (op.t === 'staffRename') {
+    const a = String(op.from), b = person(op.to); if (b.split(' ').length < 2) return bad('Add a first and last name.');
+    if (st.staff.indexOf(a) < 0) return bad(a + ' isn\'t on the list any more.');
+    if (st.staff.some(x => x !== a && x.toLowerCase() === b.toLowerCase())) return bad(b + ' is already on the list.');
+    st.staff = st.staff.map(x => x === a ? b : x).sort(); let n = 0;
+    st.rows.forEach(r => { r.s = r.s.map(x => x === a ? (n++, b) : x); });
+    return { n: n + 1, log: 'Renamed ' + a + ' to ' + b };
+  }
+  if (op.t === 'staffRemove') {
+    const a = String(op.name); if (st.staff.indexOf(a) < 0) return bad(a + ' is already off the list.');
+    st.staff = st.staff.filter(x => x !== a); let n = 0;
+    st.rows.forEach(r => { if (r.date >= today) r.s = r.s.map(x => x === a ? (n++, '') : x); });
+    return { n: n + 1, log: 'Took ' + a + ' off the staff list' + (n ? '. ' + n + ' spots are open again' : '') };
+  }
+  if (op.t === 'sync') return sfSync(st, op.shows, today);
+  if (op.t === 'import') {
+    if (st.staff.length || st.rows.some(r => r.s.some(x => x))) return bad('The Sheet already has names in it.');
+    const cells = [];
+    (op.rows || []).slice(0, 1500).forEach(a => {
+      let r = row(a.id);
+      if (!r) { if (String(a.id).indexOf('x-') !== 0) return; sfApply(st, { t: 'add', rows: [Object.assign({}, a, { id: String(a.id).slice(2) })] }, today); r = row(a.id); if (!r) return; }
+      if (sfOkDate(String(a.date)) && sfOkTime(String(a.time))) { r.date = a.date; r.time = a.time; }
+      r.note = sfClean(a.note, 200);
+      (a.s || []).forEach((v, i) => { if (v) cells.push({ id: r.id, pos: i, from: '', to: v }); });
+      if (a.st === 'Removed') r.st = 'Removed';
+    });
+    (op.staff || []).slice(0, 300).forEach(v => sfApply(st, { t: 'staffAdd', name: v }, today));
+    let n = 0; for (let i = 0; i < cells.length; i += 500) n += sfApply(st, { t: 'set', cells: cells.slice(i, i + 500) }, today).n;
+    sfSort(st.rows); return { n: n + 1, log: 'Brought in the trial copy (' + n + ' spots)' };
+  }
+  return bad('This page is out of date. Refresh it.');
+}
+/* ── ENGINE END ── */
+
+// ── What this device knows ──────────────────────────────────────────────────
+const CFG = window.SF_TEST || {};
+const API = CFG.api || API_URL, TRIAL = !API;
+const LS = { trial: 'mmt_staff_trial', seen: 'mmt_staff_seen', auth: 'mmt_staff_auth', me: 'mmt_staff_me', shows: 'mmt_staff_shows' };
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+/* Today, by the theatre's clock. */
+function today() { if (CFG.today) return CFG.today; try { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; }); return p.year + '-' + p.month + '-' + p.day; } catch (e) { const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); } }
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const KIND = { Show: '', Tech: 'Tech rehearsal', Dress: 'Dress rehearsal', Event: 'Special event' };
+const FALLBACK = [["A Midsummer Night's Dream", '2027-01-08', '2027-01-24'], ['The Wizard of Oz', '2027-01-29', '2027-02-21'], ['Camelot', '2027-02-26', '2027-03-21'], ['Godspell', '2027-03-26', '2027-04-11'], ['Something Rotten!', '2027-04-16', '2027-05-09'], ['Curtains', '2027-05-14', '2027-06-06'], ['Bye Bye Birdie', '2027-06-11', '2027-07-04'], ['Newsies', '2027-07-09', '2027-08-01'], ['Mean Girls', '2027-08-06', '2027-08-29'], ['Dear Evan Hansen', '2027-09-03', '2027-09-26'], ['Dial M for Murder', '2027-10-01', '2027-10-17'], ['TBA Holiday Show', '2027-10-22', '2027-11-14'], ['A Christmas Carol', '2027-11-19', '2027-12-12'], ['Holiday Concert', '2027-12-17', '2027-12-19'],
+  ['Frozen Kids', '2027-01-16', '2027-02-06', 1], ['The Princess & the Peabrains', '2027-02-20', '2027-03-06', 1], ['Madagascar Kids', '2027-03-20', '2027-04-10', 1], ['Moana Jr.', '2027-04-24', '2027-05-15', 1], ['Jack and the Giant', '2027-05-29', '2027-06-12', 1], ['Finding Nemo Kids', '2027-06-25', '2027-07-10', 1], ['Cinderella', '2027-07-16', '2027-07-24', 1], ['High School Musical Jr.', '2027-07-30', '2027-08-14', 1], ['Pinocchio', '2027-08-20', '2027-08-28', 1], ['The Lion King Kids', '2027-09-11', '2027-09-25', 1], ['The Great Pumpkin', '2027-10-09', '2027-10-30', 1], ['Babes in Toyland', '2027-11-13', '2027-11-27', 1], ['Frosty and Rudolph', '2027-12-04', '2027-12-18', 1]]
+  .map(a => ({ name: a[0], start: a[1], end: a[2], stage: a[3] ? 'kids' : 'main' }));
+
+const S = {
+  base: null,            // the schedule as last saved
+  view: null,            // the same, plus changes still on their way
+  pend: [], busy: false, stuck: '', offline: false, at: 0, shows: null, want: null,
+  auth: TRIAL ? null : lsGet(LS.auth), me: lsGet(LS.me) || '',
+  tab: 'cal', y: 0, m: 0, day: '', id: '', show: '', scope: 'all', pin: '', pinErr: '', signing: false, back: 'cal',
+  sheet: null, more: 5
+};
+const copy = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+function editor() { return TRIAL ? !!S.trialOn : !!(S.auth && S.auth.until > Date.now()); }
+const $ = id => document.getElementById(id);
+
+// ── Saving and loading ──────────────────────────────────────────────────────
+function rebuild() {
+  S.view = copy(S.base); S.pend.forEach(p => sfApply(S.view, p.op, today()));
+  S.byId = {}; S.view.rows.forEach(r => { S.byId[r.id] = r; });
+}
+function take(d) { S.base = { rows: d.rows, staff: d.staff }; S.at = Date.now(); S.offline = false; if (!TRIAL) lsSet(LS.seen, { rows: d.rows, staff: d.staff, at: S.at }); rebuild(); }
+function call(body) {
+  const ctl = window.AbortController ? new AbortController() : null, t = setTimeout(() => ctl && ctl.abort(), 45000);
+  return fetch(API + (body ? '' : '?action=read&_=' + Date.now()), Object.assign({ signal: ctl ? ctl.signal : undefined }, body ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) } : {}))
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(d => { clearTimeout(t); return d; }, e => { clearTimeout(t); throw e; });
+}
+let loading = null;
+function load() {
+  if (TRIAL || S.pend.length || S.busy) return Promise.resolve();
+  if (loading) return loading;
+  loading = call().then(d => { if (!d.ok) throw new Error(d.error); if (!S.pend.length && !S.busy) { take(d); paint(); } }).catch(() => { S.offline = true; paint(); }).then(() => { loading = null; });
+  return loading;
+}
+/* Every change comes through here. It shows at once, then saves in order. */
+function act(op, msg, undo) {
+  const t = copy(S.view), res = sfApply(t, op, today());
+  if (res.error) return res;
+  S.pend.push({ op: op, id: uid(), msg: msg, undo: undo, res: res });
+  rebuild(); closeSheet(); paint(); flush();
+  return res;
+}
+function flush() {
+  if (S.busy || !S.pend.length) return;
+  const p = S.pend[0];
+  if (TRIAL) {
+    const next = copy(S.base), res = sfApply(next, p.op, today());
+    S.pend.shift(); S.base = next; S.saveFail = !lsSet(LS.trial, next); rebuild(); done(p, res); paint(); return flush();
+  }
+  if (!editor()) { S.auth = null; lsSet(LS.auth, null); askPin('Your sign-in ran out. Sign in again and your change will save.'); return; }
+  S.busy = true; S.stuck = ''; bars();
+  const body = { action: 'op', token: S.auth.token, opId: p.id, op: p.op };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const send = n => call(body).then(d => { if (d.retry && n < 3) return wait(1500 * n).then(() => send(n + 1)); return d; }, e => { if (n < 3) return wait(CFG.fast ? 50 : 1500 * n).then(() => send(n + 1)); throw e; });
+  send(1).then(d => {
+    S.busy = false;
+    if (d.auth) { S.auth = null; lsSet(LS.auth, null); askPin('Sign in again and your change will save.'); return; }
+    if (!d.ok) { S.stuck = d.error || 'The Sheet didn\'t answer.'; paint(); return; }
+    S.pend.shift(); take(d); done(p, d.result || { n: 0 }); paint(); flush();
+  }, () => { S.busy = false; S.stuck = navigator.onLine === false ? 'No internet connection.' : 'The Sheet didn\'t answer.'; paint(); });
+}
+function done(p, res) {
+  if (res.error) return toast('Not saved. ' + res.error);
+  const sk = res.skipped || [], n = res.skippedN || sk.length;
+  let msg = typeof p.msg === 'function' ? p.msg(res.n) : p.msg;
+  if (n) msg = (res.n ? msg + '. ' : 'Nothing changed. ') + (n === 1 ? sk[0].why : n + ' dates were skipped. ' + sk[0].why) + '.';
+  if (msg) toast(msg, res.n && p.undo ? () => { const u = p.undo(sk.map(x => x.id)); if (u) act(u, 'Undone'); } : null);
+}
+function dropStuck() { S.pend = []; S.stuck = ''; rebuild(); paint(); load(); }
+let toastT = null, toastUndo = null;
+function toast(msg, undo) {
+  toastUndo = undo || null; clearTimeout(toastT);
+  $('toast').innerHTML = msg ? '<div class="toast"><span>' + esc(msg) + '</span>' + (undo ? '<button data-a="undo">Undo</button>' : '') + '</div>' : '';
+  if (msg) toastT = setTimeout(() => toast(''), undo ? 12000 : 7000);
+}
+
+// ── The dashboard's shows (read only) ───────────────────────────────────────
+function getShows() {
+  if (CFG.shows) return Promise.resolve(CFG.shows);
+  return fetch(SHOWS_URL + '&_=' + Date.now()).then(r => r.json()).then(d => {
+    let v = d && d.value; if (typeof v === 'string') v = JSON.parse(v);
+    const m = (a, stage) => (a || []).filter(s => s && s.name && s.start && s.end).map(s => ({ name: s.name, start: s.start, end: s.end, stage: stage }));
+    const list = m(v.mainstage, 'main').concat(m(v.childrens, 'kids')); if (!list.length) throw new Error('empty');
+    lsSet(LS.shows, list); return list;
+  });
+}
+let synced = false;
+function syncShows() {
+  if (synced || !S.base || (!TRIAL && !editor())) return;
+  synced = true;
+  getShows().catch(() => TRIAL ? (lsGet(LS.shows) || FALLBACK) : null).then(list => {
+    if (!list) { synced = false; return; }
+    S.shows = list; S.want = {}; list.forEach(s => sfPerfs(s).forEach(p => { S.want[p.id] = 1; }));
+    const live = list.filter(s => s.end >= today()), res = sfApply(copy(S.view), { t: 'sync', shows: live }, today());
+    if (res.n) act({ t: 'sync', shows: live }, TRIAL ? '' : 'Dates are up to date with the dashboard');
+    else paint();
+  });
+}
+
+// ── Reading the schedule ────────────────────────────────────────────────────
+const openN = r => r.s.filter(x => !x).length;
+const rowsLive = () => S.view.rows.filter(sfLive);
+const upcoming = () => { const t = today(); return rowsLive().filter(r => r.date >= t); };
+function badge(r) { if (r.date < today()) return ['p', 'Past']; const n = openN(r); return n ? ['o', n + ' open'] : ['f', 'All filled']; }
+const tag = r => { const b = badge(r); return '<span class="tag ' + b[0] + '">' + b[1] + '</span>'; };
+const label = r => r.show + (KIND[r.kind] && r.kind !== 'Event' ? ' · ' + KIND[r.kind].split(' ')[0] : '');
+function showNames() {
+  const seen = {}, list = [];
+  upcoming().forEach(r => { if (!seen[r.show]) { seen[r.show] = 1; list.push(r.show); } });
+  return list;
+}
+function curShow() { const l = showNames(); return l.indexOf(S.show) >= 0 ? S.show : l[0] || ''; }
+function runRows() { const s = curShow(); return upcoming().filter(r => r.show === s && (S.scope === 'all' || (S.scope === 'tech') === (r.kind === 'Tech' || r.kind === 'Dress'))); }
+function curRow() { const r = S.byId[S.id]; return r && sfLive(r) ? r : null; }
+function sum(rows, i) {
+  const c = {}; rows.forEach(r => { c[r.s[i]] = (c[r.s[i]] || 0) + 1; });
+  const o = c[''] || 0, names = Object.keys(c).filter(k => k && k !== SF_NA).sort((a, b) => c[b] - c[a]), T = rows.length;
+  const who = names[0] || (c[SF_NA] && !o ? SF_NA : 'Open'), more = names.slice(1).reduce((x, k) => x + c[k], 0);
+  const note = names.length ? [(c[names[0]] === T ? (T === 1 ? '1 date' : 'All ' + T + ' dates') : c[names[0]] + ' of ' + T + ' dates'), more ? more + ' changed' : '', o ? o + ' open' : ''].filter(Boolean).join(' · ') : T === 1 ? '1 date' : 'All ' + T + ' dates';
+  return { who: who, note: note, open: o };
+}
+
+// ── Drawing the page ────────────────────────────────────────────────────────
+const b = (a, cls, html, extra) => '<button class="' + cls + '" data-a="' + esc(a) + '"' + (extra || '') + '>' + html + '</button>';
+function tabsHtml(cls) { const on = S.tab === 'date' ? 'cal' : S.tab; return '<div class="tabs ' + cls + '">' + [['cal', 'Calendar'], ['show', 'By show'], ['who', 'By person']].map(t => b('tab:' + t[0], on === t[0] ? 'on' : '', '<span>' + t[1] + '</span>', on === t[0] ? ' aria-current="page"' : '')).join('') + '</div>'; }
+function topHtml() {
+  const ed = editor();
+  return '<div class="top-in"><img src="mmt-logo-white.png" alt="Music Mountain Theatre"><div class="t">Staffing</div>' + tabsHtml('wide') + '<div class="sp phone"></div>'
+    + '<div class="me">' + (ed ? esc(TRIAL ? 'Editing' : S.auth.name) : 'View only') + '</div>'
+    + (ed ? b('lock', 'dk', 'Lock') : b('signin', 'dk', TRIAL ? 'Try editing' : 'Editor sign in')) + '</div>';
+}
+function bars() {
+  let h = '';
+  if (TRIAL) h += '<div class="bar">Trial copy. Changes save on this device only.</div>';
+  if (S.saveFail) h += '<div class="bar bad">This browser isn\'t saving the trial. Private browsing can cause that.</div>';
+  if (S.stuck) h += '<div class="bar bad"><span>Not saved yet. ' + esc(S.stuck) + '</span>' + b('retry', '', 'Try again') + b('drop', '', 'Undo the change') + '</div>';
+  else if (S.pend.length && !TRIAL) h += '<div class="bar">Saving…</div>';
+  else if (S.offline && S.base) h += '<div class="bar bad"><span>Can\'t reach the schedule. This is from ' + esc(S.at ? new Date(S.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'earlier') + '.</span>' + b('reload', '', 'Try again') + '</div>';
+  if ($('bars').innerHTML !== h) $('bars').innerHTML = h;
+}
+function posRows(r) {
+  const ed = editor() && r.date >= today();
+  return SF_POS.map((p, i) => { const v = r.s[i];
+    const inner = '<span class="pos">' + p + '</span><span class="g who' + (v === SF_NA ? ' na' : '') + '">' + esc(v || 'Open') + '</span>';
+    return ed ? b('one:' + r.id + ':' + i, 'row' + (v ? '' : ' op'), inner + '<span class="act">' + (v ? 'Change' : 'Fill') + '</span>') : '<div class="row' + (v || r.date < today() ? '' : ' op') + '">' + inner + '</div>';
+  }).join('');
+}
+function dateHtml(r) {
+  const sib = rowsLive().filter(x => x.show === r.show), i = sib.indexOf(r), ed = editor(), odd = ed && S.want && r.id.indexOf('x-') !== 0 && !S.want[r.id] && r.date >= today();
+  return '<div class="hd" style="align-items:flex-start;padding:4px 2px 12px"><div style="flex:1;min-width:0"><h2 style="font-size:20px;line-height:1.25">' + esc(r.show) + '</h2><p style="margin-top:4px">' + sfDay(r.date) + ' · ' + sfTime(r.time) + (KIND[r.kind] ? ' · ' + KIND[r.kind] : '') + '</p>'
+    + (r.note ? '<p style="margin-top:4px;color:var(--muted)">' + esc(r.note) + '</p>' : '') + '<div style="margin-top:10px">' + tag(r) + '</div></div>'
+    + b('go:' + (sib[i - 1] || r).id, 'rnd', '‹', ' aria-label="Earlier date for this show"' + (i > 0 ? '' : ' disabled style="opacity:.35"')) + b('go:' + (sib[i + 1] || r).id, 'rnd', '›', ' aria-label="Later date for this show"' + (i < sib.length - 1 ? '' : ' disabled style="opacity:.35"')) + '</div>'
+    + (odd ? '<div class="err">This date isn\'t in the show\'s run on the dashboard any more. Take it off if it isn\'t happening.</div>' : '')
+    + '<div class="card">' + posRows(r) + '</div>'
+    + (ed && r.date >= today() ? '<p class="note" style="padding:12px 4px">Changes here are for this date only.</p><div class="stack">' + b('run:' + r.show, 'main', 'Fill the whole run instead') + b('edit:' + r.id, 'sec', 'Change date, time or note') + b('off:' + r.id, 'lnk red', 'Take this date off') + '</div>' : '');
+}
+function calHtml() {
+  const t = today(), first = sfDow(S.y + '-' + ('0' + (S.m + 1)).slice(-2) + '-01'), start = sfShift(S.y + '-' + ('0' + (S.m + 1)).slice(-2) + '-01', -first);
+  const len = new Date(Date.UTC(S.y, S.m + 1, 0)).getUTCDate(), N = Math.ceil((first + len) / 7) * 7, by = {}, wide = matchMedia('(min-width:900px)').matches, cur = curRow();
+  rowsLive().forEach(r => { (by[r.date] = by[r.date] || []).push(r); });
+  let g = '';
+  for (let i = 0; i < N; i++) {
+    const d = sfShift(start, i), ev = by[d] || [], cls = 'day' + (Number(d.slice(5, 7)) - 1 !== S.m ? ' out' : '') + (d === t ? ' today' : '') + (ev.length ? ' has' : ''), num = '<span class="num">' + Number(d.slice(8)) + '</span>';
+    if (wide) g += '<div class="' + cls + '">' + num + ev.map(r => { const n = openN(r), past = r.date < t; return b('sel:' + r.id, 'ev ' + (past ? 'p' : n ? 'o' : 'f') + (cur && cur.id === r.id ? ' sel' : ''), '<b><span>' + sfTime(r.time) + '</span><span>' + (n && !past ? n + ' open' : '') + '</span></b><em>' + esc((r.kind === 'Tech' || r.kind === 'Dress' ? r.kind + ': ' : '') + r.show) + '</em>'); }).join('') + '</div>';
+    else g += b('day:' + d, cls + (S.day === d ? ' sel' : ''), num + ev.map(r => { const n = openN(r), past = r.date < t, m = sfTime(r.time).replace(/ ([AP])M/, (x, y) => y.toLowerCase()); return '<span class="chip ' + (past ? 'p' : n ? 'o' : 'f') + '"><span>' + (r.kind === 'Tech' ? 'Tech' : r.kind === 'Dress' ? 'Dress' : m) + '</span><b>' + (n && !past ? n : '') + '</b></span>'; }).join(''), ' aria-label="' + esc(sfDay(d) + (ev.length ? ': ' + ev.map(r => label(r) + ', ' + sfTime(r.time) + ', ' + badge(r)[1]).join('; ') : ', nothing scheduled')) + '"');
+  }
+  const key = '<div class="key"><span><i class="f"></i>All filled</span><span><i class="o">2</i>Spots still open</span></div>';
+  const head = '<div class="hd"><h1>' + MONTHS[S.m] + ' ' + S.y + '</h1>' + b('mon:-1', 'rnd', '‹', ' aria-label="Earlier month"') + b('mon:0', 'pill', 'Today') + b('mon:1', 'rnd', '›', ' aria-label="Later month"') + (wide ? key : '') + '</div>' + (wide ? '<div style="height:12px"></div>' : key);
+  const dow = '<div class="dow">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => '<div>' + (wide ? x : x[0]) + '</div>').join('') + '</div>';
+  const cal = head + '<div class="card">' + dow + '<div class="grid7">' + g + '</div></div>', add = editor() ? b('add:' + (S.day || ''), 'sec', '+ Add a rehearsal, event or extra date') : '';
+  if (wide) { const r = cur || upcoming()[0]; return '<div class="cols"><section>' + cal + '<div style="max-width:340px;margin-top:14px">' + add + '</div></section><aside class="card" style="padding:18px;overflow:visible">' + (r ? dateHtml(r) : '<p class="note">Nothing scheduled yet.</p>') + '</aside></div>'; }
+  const ed = editor(), up = upcoming(), all = S.day ? by[S.day] || [] : ed ? up.filter(openN) : up, list = S.day ? all : all.slice(0, S.more);
+  return cal + '<div class="hd" style="margin-top:10px;min-height:44px"><h2 style="flex:1;font-size:16px;padding-left:6px">' + (S.day ? sfDay(S.day) : ed ? 'Next dates with open spots' : 'Coming up') + '</h2>' + (S.day ? b('day:', 'lnk', 'Clear day') : '') + '</div>'
+    + (list.length ? '<div class="card">' + list.map(r => rowBtn(r, label(r), sfDay(r.date) + ' · ' + sfTime(r.time))).join('') + '</div>' : '<div class="card note">' + (S.day ? 'Nothing scheduled this day.' : ed && up.length ? 'Every spot is filled.' : 'Nothing scheduled yet.') + '</div>')
+    + '<div class="stack" style="margin-top:12px">' + (!S.day && all.length > S.more ? b('more', 'sec', 'Show more') : '') + add + '</div>';
+}
+const rowBtn = (r, main, sub, right) => b('open:' + r.id, 'row', '<span class="g"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (right || tag(r)));
+function showHtml() {
+  const names = showNames(); if (!names.length) return '<div class="card note">No shows are coming up.</div>' + (editor() ? '<div style="margin-top:12px">' + b('add:', 'sec', '+ Add dates') + '</div>' : '');
+  const cur = curShow(), all = upcoming().filter(r => r.show === cur), isT = r => r.kind === 'Tech' || r.kind === 'Dress', nT = all.filter(isT).length; if (!nT || nT === all.length) S.scope = 'all';
+  const rows = runRows(), ed = editor(), wide = matchMedia('(min-width:900px)').matches;
+  const sel = '<select class="big" id="showpick" aria-label="Show">' + names.map(n => '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
+  const seg = nT && nT < all.length ? '<div class="seg">' + [['all', 'Whole run ' + all.length], ['perf', 'Shows ' + (all.length - nT)], ['tech', 'Rehearsals ' + nT]].map(x => b('scope:' + x[0], S.scope === x[0] ? 'on' : '', x[1], ' aria-pressed="' + (S.scope === x[0]) + '"')).join('') + '</div>' : '';
+  const off = S.view.rows.filter(r => r.st === 'Removed' && r.show === cur && r.date >= today());
+  const offH = ed && off.length ? '<h2 class="sub">Dates taken off</h2><div class="card">' + off.map(r => b('back:' + r.id, 'row', '<span class="g"><b>' + sfWhen(r) + '</b></span><span class="act">Put back</span>')).join('') + '</div>' : '';
+  if (wide) return '<div class="tools"><label for="showpick" style="font-weight:600;color:var(--muted)">Show</label>' + sel + seg + (ed ? b('add:', 'pill', '+ Add dates') : '') + '<div class="key"><span><i class="o"></i>Open</span><span><i style="background:var(--diff)"></i>Different person that date</span></div></div>'
+    + '<div class="card scroll" id="scroll"><table><thead><tr><th scope="col" class="c1">Position</th><th scope="col" class="c2">' + (S.scope === 'all' ? 'Whole run' : S.scope === 'tech' ? 'Every rehearsal' : 'Every show') + '</th>' + rows.map(r => '<th scope="col" class="' + (isT(r) ? 'te' : '') + '"><button data-a="open:' + r.id + '" style="width:100%"><b>' + sfDay(r.date).slice(0, 3) + '</b><span>' + sfDay(r.date).slice(5) + '</span><span style="color:var(--muted)">' + (isT(r) ? r.kind + ' ' : '') + sfTime(r.time) + '</span></button></th>').join('') + '</tr></thead><tbody>'
+    + SF_POS.map((p, i) => { const m = sum(rows, i); return '<tr><th scope="row" class="c1">' + p + '</th><td class="c2"><button class="whole" data-a="all:' + i + '"' + (ed ? '' : ' disabled') + '><b>' + esc(m.who) + '</b><small>' + m.note + '</small></button></td>' + rows.map(r => { const v = r.s[i]; return '<td><button class="cell' + (!v ? ' o' : v !== m.who && v !== SF_NA ? ' d' : '') + '" data-a="one:' + r.id + ':' + i + '"' + (ed ? '' : ' disabled') + ' aria-label="' + esc(p + ', ' + sfWhen(r) + ', ' + (v || 'open')) + '">' + esc(v === SF_NA ? '–' : v || 'Open') + '</button></td>'; }).join('') + '</tr>'; }).join('')
+    + '</tbody></table></div>' + (ed ? '<p class="note" style="padding-left:2px">Use the Whole run column to fill every date at once, or any other box to change just that date.</p>' : '') + '<div style="max-width:520px">' + offH + '</div>';
+  return '<div class="in"><div class="fld">Show' + sel + '</div>' + seg + '<div class="card">' + SF_POS.map((p, i) => { const m = sum(rows, i), inner = '<span class="pos">' + p + '</span><span class="g"><b>' + esc(m.who) + '</b><small>' + m.note + '</small></span>'; return ed ? b('all:' + i, 'row' + (m.open ? ' op' : ''), inner + '<span class="act">' + (m.open ? 'Fill' : 'Change') + '</span>') : '<div class="row' + (m.open ? ' op' : '') + '">' + inner + '</div>'; }).join('') + '</div>'
+    + '<h2 class="sub">One date at a time</h2><div class="card">' + rows.map(r => rowBtn(r, sfDay(r.date) + ' · ' + sfTime(r.time), isT(r) ? KIND[r.kind] : r.note)).join('') + '</div>' + (ed ? '<div style="margin-top:12px">' + b('add:', 'sec', '+ Add dates') + '</div>' : '') + offH + '</div>';
+}
+function whoHtml() {
+  const ed = editor(), staff = S.view.staff, me = staff.indexOf(S.me) >= 0 ? S.me : '';
+  const list = []; if (me) upcoming().forEach(r => r.s.forEach((v, i) => { if (v === me) list.push([r, SF_POS[i]]); }));
+  return '<div class="in narrow">' + (staff.length ? '<label class="fld">Find a name<select id="whopick"><option value="">Pick a name</option>' + staff.map(n => '<option' + (n === me ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '<div class="card note">' + (ed ? 'No staff yet. Add the first person below.' : 'No staff on the schedule yet.') + '</div>')
+    + (me ? '<h2 class="sub">' + esc(me) + (list.length ? ' has ' + plural(list.length, 'date') + ' coming up' : ' isn\'t on any dates yet') + '</h2>' + (list.length ? '<div class="card">' + list.map(x => rowBtn(x[0], sfDay(x[0].date) + ' · ' + sfTime(x[0].time), label(x[0]) + (x[0].note ? ' · ' + x[0].note : ''), '<span class="tag p">' + x[1] + '</span>')).join('') + '</div>' : '') : '')
+    + (ed ? '<div class="stack" style="margin-top:16px">' + b('newname', 'sec', '+ Add a person') + (me ? b('rename', 'sec', 'Fix the spelling of this name') + b('fire', 'lnk red', 'Take ' + esc(me) + ' off the staff list') : '') + '</div>' : '') + '</div>';
+}
+function pinHtml() {
+  return '<div class="pinbox"><img src="mmt-logo-color.png" alt="Music Mountain Theatre"><h1>Sign in to edit</h1><p>' + esc(S.signing ? 'Checking…' : S.pinErr || 'Enter your PIN') + '</p><div class="dots" aria-label="' + S.pin.length + ' of 4 numbers entered">' + [0, 1, 2, 3].map(i => '<i class="' + (i < S.pin.length ? 'on' : '') + '"></i>').join('') + '</div><div class="keys">'
+    + ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Back'].map(k => b('key:' + k, k.length > 1 ? 'w' : '', k, S.signing ? ' disabled' : '')).join('') + '</div>' + b('tab:' + S.back, 'lnk', 'Just look at the schedule') + '</div>';
+}
+function paint() {
+  const act0 = document.activeElement, keep = act0 && act0.getAttribute && act0.getAttribute('data-a'), sc = $('scroll'), left = sc ? sc.scrollLeft : 0, sh = sc ? S.scShow : '';
+  $('top').innerHTML = topHtml(); $('nav').innerHTML = tabsHtml(''); bars();
+  if (S.view && !S.home && S.view.rows.length) {   // open on the month with the next date, not an empty one
+    S.home = true; const u = upcoming()[0]; if (u && !upcoming().some(r => r.date.slice(0, 7) === today().slice(0, 7))) { S.y = Number(u.date.slice(0, 4)); S.m = Number(u.date.slice(5, 7)) - 1; }
+  }
+  if (!S.view) { $('app').innerHTML = S.offline ? '<div class="card note"><p>Can\'t reach the schedule.</p><div style="margin-top:12px">' + b('reload', 'main', 'Try again') + '</div></div>' : S.tab === 'pin' ? pinHtml() : '<p class="note">Loading the schedule…</p>'; return; }
+  let h;
+  if (S.tab === 'pin') h = pinHtml();
+  else if (S.tab === 'show') h = showHtml();
+  else if (S.tab === 'who') h = whoHtml();
+  else if (S.tab === 'date' && !matchMedia('(min-width:900px)').matches) { const r = curRow(); h = '<div class="in">' + b('tab:cal', 'pill', '‹ Calendar') + '<div style="height:8px"></div>' + (r ? dateHtml(r) : '<div class="card note">That date was taken off.</div>') + '</div>'; }
+  else h = calHtml();
+  if (S.tab !== 'pin') h += '<div class="foot">' + (TRIAL ? '' : 'Anyone with this page\'s link can see the schedule. ' + b('link', 'lnk', 'Copy the link', ' style="font-size:12px"')) + '</div>';
+  $('app').innerHTML = h; S.scShow = curShow();
+  if ($('scroll') && sh === S.scShow) $('scroll').scrollLeft = left;
+  if (keep) { const q = document.querySelectorAll('[data-a]'); for (const el of q) if (el.getAttribute('data-a') === keep && el.getClientRects().length) { el.focus({ preventScroll: true }); break; } }
+  if (S.sheet && S.sheet.k === 'pick') drawSheet();
+}
+
+// ── Pop-up panels ───────────────────────────────────────────────────────────
+let sheetFrom = null;
+function openSheet(o) { if (!S.sheet) sheetFrom = document.activeElement && document.activeElement.getAttribute('data-a'); S.sheet = o; toast(''); drawSheet(true); }
+function closeSheet() { if (!S.sheet) return; if (S.sheet.after) setTimeout(syncShows, 0); S.sheet = null; $('sheet').innerHTML = ''; document.body.style.overflow = ''; if (sheetFrom) for (const el of document.querySelectorAll('[data-a]')) if (el.getAttribute('data-a') === sheetFrom) { el.focus({ preventScroll: true }); break; } }
+function aim() { const o = S.sheet; return o.one ? [S.byId[o.one]].filter(r => r && sfLive(r)) : runRows(); }
+const formVals = () => { const v = {}; $('sheet').querySelectorAll('[name]').forEach(e => { v[e.name] = e.value; }); return v; };
+function nameForm(o, btn) { return (o.err ? '<div class="err">' + esc(o.err) + '</div>' : '') + '<div class="two"><label class="fld">First name<input name="first" autocomplete="off" autocapitalize="words" maxlength="30" value="' + esc(o.first || '') + '"></label><label class="fld">Last name<input name="last" autocomplete="off" autocapitalize="words" maxlength="30" value="' + esc(o.last || '') + '"></label></div>' + b('name-ok', 'main', btn); }
+function drawSheet(fresh) {
+  const o = S.sheet; if (!o) return; let title = '', sub = '', body = '', pad = ' pad', old = $('sheet').querySelector('.sh-b'), top = !fresh && old ? old.scrollTop : 0;
+  if (o.k === 'pick') {
+    const t = aim(); if (!t.length) return closeSheet();
+    title = 'Who is on ' + SF_POS[o.pos] + '?'; sub = o.one ? t[0].show + ', ' + sfWhen(t[0]) + ' only' : curShow() + ', ' + (t.length === 1 ? '1 date' : 'all ' + t.length + ' dates') + (S.scope === 'perf' ? ' (shows)' : S.scope === 'tech' ? ' (rehearsals)' : '');
+    if (o.name != null) {
+      const cur = t.map(r => r.s[o.pos]), op = cur.filter(x => !x).length, who = o.name || 'Leave open';
+      title = o.name && o.name !== SF_NA ? o.name + ' on ' + SF_POS[o.pos] : SF_POS[o.pos] + ': ' + who;
+      body = '<div class="stack">' + (op && o.name ? b('fill:open', 'bigb k', 'Fill only the ' + plural(op, 'open date') + '<small style="color:#d4d4d8">Everyone already there stays</small>') : '') + b('fill:all', 'bigb', 'Change all ' + plural(t.length, 'date') + '<small>Replaces ' + esc(cur.filter((x, i) => x && x !== o.name && cur.indexOf(x) === i).slice(0, 3).join(', ')) + '</small>') + '</div>';
+    } else {
+      pad = '';
+      const day = {}; S.view.rows.forEach(r => { (day[r.date] = day[r.date] || []).push(r); });
+      const ppl = S.view.staff.map(n => {
+        const why = t.map(r => sfBusy(day[r.date], r, o.pos, n)).filter(Boolean), off = why.length === t.length, now = t.every(r => r.s[o.pos] === n);
+        const also = o.one && day[t[0].date].find(x => x.id !== t[0].id && sfLive(x) && x.s.indexOf(n) >= 0);
+        return { n: n, off: off, now: now, note: now ? 'On now' : off ? why[0] : why.length ? 'Busy for ' + why.length + ' of ' + t.length : also ? 'Also works ' + sfTime(also.time) : 'Free' };
+      }).sort((x, y) => x.off - y.off);
+      body = b('pick-new', 'pick', '<b>+ Add a new person</b>') + ppl.map(p => b('pick:' + p.n, 'pick' + (p.now ? ' now' : ''), '<b>' + esc(p.n) + '</b><span>' + esc(p.note) + '</span>', p.off ? ' disabled' : '')).join('')
+        + b('pick:', 'pick', '<b>Leave open</b>') + b('pick:' + SF_NA, 'pick', '<b>Not needed</b><span>' + (o.one ? 'For this date' : 'For this show') + '</span>');
+    }
+  } else if (o.k === 'name') { title = o.from ? 'Fix a name' : 'Add a person'; sub = o.from ? 'Changes it on every date.' : ''; body = nameForm(o, o.from ? 'Save the name' : o.then ? 'Add and put on ' + SF_POS[o.then.pos] : 'Add'); }
+  else if (o.k === 'edit') { const r = S.byId[o.id]; if (!r) return closeSheet(); const v = o.v || r; title = 'Change this date'; sub = r.show; body = (o.err ? '<div class="err">' + esc(o.err) + '</div>' : '') + '<div class="two"><label class="fld">Date<input type="date" name="date" value="' + esc(v.date) + '"></label><label class="fld">Time<input type="time" name="time" value="' + esc(v.time) + '"></label></div><label class="fld">Note (optional, everyone sees it)<input name="note" maxlength="200" autocomplete="off" value="' + esc(v.note) + '"></label>' + b('edit-ok', 'main', 'Save'); }
+  else if (o.k === 'add') {
+    const v = o.v, names = showNames(); title = 'Add dates';
+    body = (o.err ? '<div class="err">' + esc(o.err) + '</div>' : '') + '<label class="fld">What is it?<select name="kind" data-live="1">' + [['Tech', 'Tech rehearsal'], ['Dress', 'Dress rehearsal'], ['Event', 'Special event'], ['Show', 'Extra performance']].map(k => '<option value="' + k[0] + '"' + (v.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select></label>'
+      + (v.kind === 'Event' ? '<label class="fld">Name of the event<input name="event" maxlength="80" autocomplete="off" value="' + esc(v.event || '') + '"></label>' : '<label class="fld">Show<select name="show" data-live="1">' + names.map(n => '<option' + (n === v.show ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>')
+      + '<div class="two"><label class="fld">First day<input type="date" name="date" value="' + esc(v.date) + '" data-live="1"></label><label class="fld">Last day<input type="date" name="last" value="' + esc(v.last) + '" data-live="1"></label></div><label class="fld">Time<input type="time" name="time" value="' + esc(v.time) + '" data-live="1"></label>' + b('add-ok', 'main', addText(v));
+  } else if (o.k === 'ask') { title = o.title; sub = o.text; body = '<div class="stack">' + b('ask-ok', 'main', esc(o.yes)) + '</div>'; }
+  $('sheet').innerHTML = '<div class="veil" data-a="veil"><section class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="sh-h"><div><h2>' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' + b('close', 'cancel', 'Cancel') + '</div><div class="sh-b' + pad + '">' + body + '</div></section></div>';
+  document.body.style.overflow = 'hidden'; $('sheet').querySelector('.sh-b').scrollTop = top;
+  if (fresh || o.err) { const f = $('sheet').querySelector('.err') ? $('sheet').querySelector('input') : o.k === 'name' ? $('sheet').querySelector('input') : $('sheet').querySelector('.cancel'); if (f) f.focus(); }
+}
+function addDays(v) { const out = []; if (!sfOkDate(v.date) || !sfOkDate(v.last) || v.last < v.date) return out; for (let d = v.date; d <= v.last && out.length < 40; d = sfShift(d, 1)) out.push(d); return out; }
+function addText(v) { const n = addDays(v).length; return n && sfOkTime(v.time) ? 'Add ' + (n === 1 ? sfDay(v.date) : n + ' dates, ' + sfDay(v.date).slice(5) + ' to ' + sfDay(v.last).slice(5)) + ' at ' + sfTime(v.time) : 'Add'; }
+function techWeek(show) { const r = upcoming().find(x => x.show === show && x.kind === 'Show'); if (!r) return null; let a = sfShift(r.date, -4), z = sfShift(r.date, -1); if (a < today()) a = today(); if (z < a) z = a; return { date: a, last: z }; }
+
+// ── Doing things ────────────────────────────────────────────────────────────
+function put(rows, pos, name, onlyOpen) {
+  const cells = rows.filter(r => r.s[pos] !== name && (!onlyOpen || !r.s[pos])).map(r => ({ id: r.id, pos: pos, from: r.s[pos], to: name })), P = SF_POS[pos];
+  if (!cells.length) { closeSheet(); return toast('Nothing to change.'); }
+  const where = n => rows.length === 1 ? ' for ' + sfWhen(rows[0]) : ' for ' + plural(n, 'date');
+  act({ t: 'set', cells: cells }, n => (!name ? P + ' is open' : name === SF_NA ? P + ' isn\'t needed' : name + ' is on ' + P) + where(n), skip => ({ t: 'set', cells: cells.filter(c => skip.indexOf(c.id) < 0).map(c => ({ id: c.id, pos: c.pos, from: c.to, to: c.from })) }));
+}
+function choose(name) {
+  const o = S.sheet, t = aim(), other = t.some(r => r.s[o.pos] && r.s[o.pos] !== name);
+  if (o.one || !other) return put(t, o.pos, name, false);
+  o.name = name; drawSheet(true);
+}
+function askPin(msg) { S.back = S.tab === 'pin' ? S.back : S.tab === 'date' ? 'cal' : S.tab; S.tab = 'pin'; S.pin = ''; S.pinErr = msg || ''; closeSheet(); paint(); scrollTo(0, 0); }
+function key(k) {
+  if (S.signing) return; if (k === 'Clear') S.pin = ''; else if (k === 'Back') S.pin = S.pin.slice(0, -1); else if (S.pin.length < 4) S.pin += k;
+  if (S.pin.length < 4) return paint();
+  S.signing = true; paint();
+  call({ action: 'signin', pin: S.pin }).then(d => {
+    S.signing = false; S.pin = '';
+    if (!d.ok) { S.pinErr = d.error; return paint(); }
+    S.auth = { name: d.name, token: d.token, until: d.until }; lsSet(LS.auth, S.auth); S.pinErr = ''; nav(S.back);
+    if (S.pend.length) flush(); else load().then(() => { if (!offerTrial()) syncShows(); });
+  }, () => { S.signing = false; S.pin = ''; S.pinErr = 'Can\'t reach the schedule. Check your connection and try again.'; paint(); });
+}
+/* The first editor to sign in on the device that held the trial can bring it along. */
+function offerTrial() {
+  const t = lsGet(LS.trial); if (!t || !S.base || S.base.staff.length || S.base.rows.some(r => r.s.some(x => x)) || !(t.staff && t.staff.length)) return false;
+  openSheet({ k: 'ask', title: 'Bring in your trial copy?', text: 'This device has a trial with ' + plural(t.staff.length, 'person').replace('persons', 'people') + ' on it. This puts it in the real schedule.', yes: 'Bring it in', go: () => { const live = (S.shows || FALLBACK).filter(s => s.end >= today()); act({ t: 'sync', shows: live }, ''); act({ t: 'import', rows: t.rows.filter(r => r.date >= today() && (r.s.some(x => x) || r.id.indexOf('x-') === 0 || r.st === 'Removed' || r.note)), staff: t.staff }, 'Your trial copy is in the schedule'); lsSet(LS.trial, null); }, after: true });
+  return true;
+}
+function nav(tab, extra, replace) {
+  Object.assign(S, { tab: tab }, extra || {}); const h = '#' + (tab === 'date' ? 'date/' + encodeURIComponent(S.id) : tab === 'show' && S.show ? 'show/' + encodeURIComponent(S.show) : tab);
+  if (location.hash !== h) history[replace ? 'replaceState' : 'pushState'](null, '', h);
+  paint(); scrollTo(0, 0);
+}
+function route() {
+  const p = location.hash.slice(1).split('/'), v = p[1] ? decodeURIComponent(p[1]) : ''; closeSheet();
+  S.tab = ['cal', 'show', 'who', 'date'].indexOf(p[0]) >= 0 ? p[0] : 'cal'; if (S.tab === 'date') S.id = v; if (S.tab === 'show' && v) S.show = v;
+}
+function saveName() {
+  const o = S.sheet, v = formVals(), first = sfClean(v.first, 30), last = sfClean(v.last, 30); o.first = first; o.last = last;
+  const fail = e => { o.err = e; drawSheet(true); }; if (!first || !last) return fail('Add a first and last name.');
+  const n = first + ' ' + last;
+  if (o.from) { const from = o.from, r = act({ t: 'staffRename', from: from, to: n }, from + ' is now ' + n, () => ({ t: 'staffRename', from: n, to: from })); if (r.error) return fail(r.error); S.me = n; lsSet(LS.me, n); return paint(); }
+  const then = o.then, r = act({ t: 'staffAdd', name: n }, then ? '' : n + ' is on the staff list', null); if (r.error) return fail(r.error);
+  if (then) { S.sheet = then; choose(n); } else { S.me = n; lsSet(LS.me, n); paint(); }
+}
+const DO = {
+  tab: v => nav(v, v === 'cal' ? { id: matchMedia('(min-width:900px)').matches ? S.id : '' } : {}), signin: () => { if (TRIAL) { S.trialOn = true; paint(); } else askPin(''); },
+  lock: () => { if (S.pend.length) return toast('Still saving. Try again in a moment.'); S.trialOn = false; S.auth = null; lsSet(LS.auth, null); synced = false; closeSheet(); toast('Locked. This device can only look.'); paint(); },
+  key: key, undo: () => { const u = toastUndo; toast(''); if (u) u(); }, retry: () => { S.stuck = ''; flush(); paint(); }, drop: dropStuck, reload: () => { load(); }, more: () => { S.more += 10; paint(); },
+  mon: v => { const n = Number(v); if (!n) { const t = today(); S.y = Number(t.slice(0, 4)); S.m = Number(t.slice(5, 7)) - 1; } else { const d = new Date(Date.UTC(S.y, S.m + n, 1)); S.y = d.getUTCFullYear(); S.m = d.getUTCMonth(); } S.day = ''; paint(); },
+  day: v => { S.day = S.day === v ? '' : v; paint(); }, sel: v => { S.id = v; paint(); },
+  open: v => { const r = S.byId[v]; if (!r) return; S.y = Number(r.date.slice(0, 4)); S.m = Number(r.date.slice(5, 7)) - 1; nav('date', { id: v }); }, go: v => { if (S.tab === 'date') nav('date', { id: v }, true); else { const r = S.byId[v]; S.id = v; S.y = Number(r.date.slice(0, 4)); S.m = Number(r.date.slice(5, 7)) - 1; paint(); } },
+  run: v => nav('show', { show: v, scope: 'all' }), scope: v => { S.scope = v; paint(); },
+  one: v => { const i = v.lastIndexOf(':'); openSheet({ k: 'pick', one: v.slice(0, i), pos: Number(v.slice(i + 1)) }); }, all: v => openSheet({ k: 'pick', pos: Number(v) }),
+  pick: v => choose(v), 'pick-new': () => openSheet({ k: 'name', then: S.sheet }), fill: v => { const o = S.sheet; put(aim(), o.pos, o.name, v === 'open'); },
+  newname: () => openSheet({ k: 'name' }), rename: () => { const p = S.me.split(' '); openSheet({ k: 'name', from: S.me, first: p.slice(0, -1).join(' ') || S.me, last: p.length > 1 ? p[p.length - 1] : '' }); }, 'name-ok': saveName,
+  fire: () => { const n = S.me, c = upcoming().reduce((x, r) => x + (r.s.indexOf(n) >= 0 ? 1 : 0), 0); openSheet({ k: 'ask', title: 'Take ' + n + ' off the staff list?', text: c ? n + ' is on ' + plural(c, 'date') + '. Those spots will be open again. This can\'t be undone.' : 'You can add them again later.', yes: 'Take ' + n + ' off', go: () => { act({ t: 'staffRemove', name: n }, n + ' is off the staff list'); S.me = ''; lsSet(LS.me, null); paint(); } }); },
+  edit: v => openSheet({ k: 'edit', id: v }), 'edit-ok': () => { const o = S.sheet, r = S.byId[o.id], v = formVals(), was = { t: 'edit', id: r.id, date: r.date, time: r.time, note: r.note }; o.v = v; const res = act({ t: 'edit', id: r.id, date: v.date, time: v.time, note: v.note }, 'Saved. ' + r.show + ' is ' + (sfOkDate(v.date) && sfOkTime(v.time) ? sfWhen(v) : ''), () => was); if (res.error) { o.err = res.error; drawSheet(true); } else if (S.byId[r.id]) { S.y = Number(v.date.slice(0, 4)); S.m = Number(v.date.slice(5, 7)) - 1; paint(); } },
+  off: v => { const r = S.byId[v], n = r.s.filter(x => x && x !== SF_NA).length; openSheet({ k: 'ask', title: 'Take this date off?', text: r.show + ', ' + sfWhen(r) + (n ? '. ' + plural(n, 'person').replace('persons', 'people') + ' on it.' : '.') + ' You can put it back under By show.', yes: 'Take it off', go: () => act({ t: 'remove', ids: [v] }, r.show + ', ' + sfWhen(r) + ' is off', () => ({ t: 'restore', id: v })) }); },
+  back: v => { const r = S.byId[v]; act({ t: 'restore', id: v }, r.show + ', ' + sfWhen(r) + ' is back', () => ({ t: 'remove', ids: [v] })); },
+  add: v => { const show = curShow(), w = !v && techWeek(show), d = v || today(); openSheet({ k: 'add', v: { kind: v || !show ? 'Event' : 'Tech', show: show, date: w ? w.date : d, last: w ? w.last : d, time: v ? '19:00' : '18:30' } }); },
+  'add-ok': () => {
+    const o = S.sheet; o.v = Object.assign(o.v, formVals()); const v = o.v, days = addDays(v), name = v.kind === 'Event' ? sfClean(v.event) : v.show, fail = e => { o.err = e; drawSheet(true); };
+    if (!name) return fail(v.kind === 'Event' ? 'Give the event a name.' : 'Pick a show.'); if (!days.length) return fail('The last day has to be the same as the first day or later.'); if (!sfOkTime(v.time)) return fail('Pick a time.'); if (v.date < today()) return fail('That day has already passed.');
+    const src = S.view.rows.find(r => r.show === name), rows = days.map(d => ({ id: uid(), date: d, time: v.time, show: name, kind: v.kind, stage: v.kind === 'Event' ? '' : src ? src.stage : '' }));
+    const r = act({ t: 'add', rows: rows }, n => 'Added ' + plural(n, 'date') + ' for ' + name, skip => ({ t: 'remove', ids: rows.map(x => 'x-' + x.id).filter(i => skip.indexOf(i) < 0) })); if (r.error) return fail(r.error);
+    S.show = name; S.y = Number(v.date.slice(0, 4)); S.m = Number(v.date.slice(5, 7)) - 1; paint();
+  },
+  'ask-ok': () => { const o = S.sheet; closeSheet(); o.go(); }, close: closeSheet, veil: closeSheet,
+  link: () => { const u = location.href.split('#')[0], ok = () => toast('Link copied. It opens view only.'), no = () => toast(u); if (navigator.clipboard) navigator.clipboard.writeText(u).then(ok, no); else no(); }
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const a = el.getAttribute('data-a'), i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i);
+  if (k === 'veil' && e.target !== el) return; if (DO[k]) DO[k](i < 0 ? '' : a.slice(i + 1));
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (t.id === 'showpick') nav('show', { show: t.value, scope: 'all' }, true);
+  else if (t.id === 'whopick') { S.me = t.value; lsSet(LS.me, t.value || null); paint(); }
+  else if (t.getAttribute('data-live') && S.sheet && S.sheet.k === 'add') {
+    const o = S.sheet, was = o.v, v = Object.assign({}, was, formVals());
+    if (t.name === 'show' || (t.name === 'kind' && (v.kind === 'Tech'))) { const w = v.kind === 'Tech' && techWeek(v.show); if (w) { v.date = w.date; v.last = w.last; } }
+    if (t.name === 'kind') { if (v.kind !== 'Tech') v.last = v.date; v.time = v.kind === 'Show' ? '20:00' : v.kind === 'Event' ? '19:00' : '18:30'; }
+    if (t.name === 'date' && (was.last === was.date || v.last < v.date)) v.last = v.date;
+    o.v = v; o.err = ''; const n = t.name; drawSheet(); const f = $('sheet').querySelector('[name=' + n + ']'); if (f) f.focus();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (S.sheet) {
+    if (e.key === 'Escape') return closeSheet();
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); const ok = $('sheet').querySelector('.main'); if (ok) ok.click(); return; }
+    if (e.key === 'Tab') { const f = Array.from($('sheet').querySelectorAll('button:not(:disabled),input,select')), a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
+  } else if (S.tab === 'pin') { if (/^\d$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('Back'); }
+});
+addEventListener('popstate', () => { route(); if (S.view) paint(); });
+addEventListener('beforeunload', e => { if (S.pend.length) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('online', () => { if (S.stuck) { S.stuck = ''; flush(); } else load(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+matchMedia('(min-width:900px)').addListener(() => { if (S.view) paint(); });
+let day0 = today(), polled = 0;
+setInterval(() => {
+  if (!TRIAL && S.auth && !editor() && !S.pend.length) { S.auth = null; lsSet(LS.auth, null); closeSheet(); toast('Your sign-in ran out. Sign in again to edit.'); paint(); }
+  if (today() !== day0) { day0 = today(); if (S.view) paint(); }
+  if (document.visibilityState === 'visible' && Date.now() - polled > (editor() ? 30000 : 120000)) { polled = Date.now(); load(); }
+}, 5000);
+
+// ── Start ───────────────────────────────────────────────────────────────────
+(function () {
+  const t = today(); S.y = Number(t.slice(0, 4)); S.m = Number(t.slice(5, 7)) - 1; polled = Date.now();
+  if (S.auth && !editor()) { S.auth = null; lsSet(LS.auth, null); }
+  route();
+  if (TRIAL) { S.base = lsGet(LS.trial) || { rows: [], staff: [] }; rebuild(); syncShows(); if (!S.base.rows.length) return; paint(); return; }
+  const seen = lsGet(LS.seen); if (seen && seen.rows) { S.base = { rows: seen.rows, staff: seen.staff }; S.at = seen.at; rebuild(); }
+  paint(); load().then(() => syncShows());
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Staffing Script Setup</title>
+<style>body{font-family:Inter,-apple-system,system-ui,sans-serif;margin:24px auto;padding:0 16px 60px;background:#f4f4f5;color:#111;max-width:820px;font-size:16px;line-height:1.5}
+h1{font-size:24px}h2{font-size:18px;margin-top:28px}li{margin:8px 0}
+button{font:600 16px inherit;font-family:inherit;min-height:50px;padding:0 24px;border:0;border-radius:999px;background:#111;color:#fff;cursor:pointer}
+.ok{margin-left:12px;color:#1C5229;font-weight:600}textarea{width:100%;height:30vh;margin-top:12px;font:12px ui-monospace,monospace;box-sizing:border-box;border:1px solid #d4d4d8;border-radius:12px;padding:12px}</style></head>
+<body><h1>Staffing script setup</h1>
+<p>Do this once, on a computer. It makes a new script and a new Google Sheet. Nothing in the dashboard or timer changes.</p>
+<button onclick="cp()">Copy the script</button><span class="ok" id="ok" role="status"></span>
+<ol>
+<li>Go to <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a>, signed in to the same Google account as the dashboard. Click <b>New project</b>. Don't open MMT Warehouse or MMT Inventory.</li>
+<li>Click <b>Untitled project</b> at the top and name it <b>MMT Staffing</b>.</li>
+<li>Delete everything in the code box, paste the script and save.</li>
+<li>In the toolbar's function menu pick <b>whereIsMySheet</b> and click <b>Run</b>. Allow the permissions. This makes the MMT Staffing Sheet, and the log shows a link to it.</li>
+<li>Click <b>Deploy</b>, then <b>New deployment</b>. Click the gear and pick <b>Web app</b>. Set Execute as to <b>Me</b> and Who has access to <b>Anyone</b>. Click <b>Deploy</b>.</li>
+<li>Copy the <b>Web app URL</b> (it ends in <b>/exec</b>) and send it to Claude.</li>
+</ol>
+<h2>Your PIN</h2>
+<p>Open the MMT Staffing Sheet and go to the <b>Editors</b> tab. Your PIN is already there and you can change it. Add a row with a name and a PIN for each stage manager. Keep the Sheet private, because anyone who can open it can see the PINs.</p>
+<h2>Updating it later</h2>
+<p>Paste the new script over the old one and save. Then click Deploy, Manage deployments, the pencil, Version: New version, Deploy. Don't use New deployment, because that changes the address.</p>
+<h2>The script</h2>
+<textarea id="c" readonly aria-label="The script">/**
+ * MMT Staffing — the staffing calendar (staffing.html) talks to this script.
+ *
+ * A separate project with its own Google Sheet. It never opens the warehouse
+ * Sheet, so nothing here can touch the dashboard or the timer.
+ *
+ * The first time it runs it makes a Sheet called &quot;MMT Staffing&quot; in your Drive:
+ *   Schedule  one row per date: who is on each position
+ *   Staff     everybody&#x27;s first and last name
+ *   Editors   who can sign in to change things, and their 4-digit PINs.
+ *             Add a row to add an editor, change a PIN to change it, delete
+ *             a row to stop someone. It takes effect right away.
+ *   Log       who changed what, newest at the bottom (the last 3,000)
+ * You can fix a name or a time right in the Sheet; the page picks it up.
+ *
+ * Anyone with the page&#x27;s link can see the schedule. Only someone with a PIN can
+ * change it, and the PIN is checked here, never in the page.
+ */
+const VERSION = &#x27;staff-1&#x27;;
+const TZ = &#x27;America/New_York&#x27;;
+const HOURS = 13;            // how long a sign-in lasts, same as the show timer
+const HEAD = [&#x27;Date&#x27;, &#x27;Day&#x27;, &#x27;Time&#x27;, &#x27;Show&#x27;, &#x27;Kind&#x27;, &#x27;Stage&#x27;, &#x27;PSM&#x27;, &#x27;ASM&#x27;, &#x27;Sound&#x27;, &#x27;Lights&#x27;, &#x27;QLab&#x27;, &#x27;Spot 1&#x27;, &#x27;Spot 2&#x27;, &#x27;Deck&#x27;, &#x27;Note&#x27;, &#x27;Status&#x27;, &#x27;ID&#x27;];
+
+/* ── ENGINE START ── the same block sits in staffing.html and apps-script/Staffing-Code.gs.
+   Every change to the schedule goes through sfApply, on the page and again in the
+   Sheet&#x27;s script, so both always follow the same rules. ── */
+const SF_POS = [&#x27;PSM&#x27;, &#x27;ASM&#x27;, &#x27;Sound&#x27;, &#x27;Lights&#x27;, &#x27;QLab&#x27;, &#x27;Spot 1&#x27;, &#x27;Spot 2&#x27;, &#x27;Deck&#x27;];
+const SF_NA = &#x27;Not needed&#x27;;
+const SF_KINDS = [&#x27;Show&#x27;, &#x27;Tech&#x27;, &#x27;Dress&#x27;, &#x27;Event&#x27;];
+const SF_GAP = 120;   // minutes: dates closer together than this can&#x27;t share a person
+function sfClean(v, n) { return String(v == null ? &#x27;&#x27; : v).replace(/[\u0000-\u001f]/g, &#x27; &#x27;).replace(/\s+/g, &#x27; &#x27;).trim().replace(/^[=+@-]+/, &#x27;&#x27;).trim().slice(0, n || 80); }
+function sfKey(v) { return sfClean(v).toLowerCase().replace(/[^a-z0-9]+/g, &#x27;-&#x27;).replace(/^-|-$/g, &#x27;&#x27;); }
+function sfMins(t) { const p = String(t).split(&#x27;:&#x27;); return Number(p[0]) * 60 + Number(p[1]); }
+function sfTime(t) { const p = String(t).split(&#x27;:&#x27;), h = Number(p[0]); return (h % 12 || 12) + (p[1] === &#x27;00&#x27; ? &#x27;&#x27; : &#x27;:&#x27; + p[1]) + (h &lt; 12 ? &#x27; AM&#x27; : &#x27; PM&#x27;); }
+function sfOkDate(d) { return /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) &amp;&amp; sfShift(d, 0) === d; }
+function sfOkTime(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+function sfDow(d) { const p = d.split(&#x27;-&#x27;).map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); }
+function sfShift(d, n) { const p = d.split(&#x27;-&#x27;).map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+function sfDay(d) { const p = d.split(&#x27;-&#x27;).map(Number); return [&#x27;Sun&#x27;, &#x27;Mon&#x27;, &#x27;Tue&#x27;, &#x27;Wed&#x27;, &#x27;Thu&#x27;, &#x27;Fri&#x27;, &#x27;Sat&#x27;][sfDow(d)] + &#x27;, &#x27; + [&#x27;Jan&#x27;, &#x27;Feb&#x27;, &#x27;Mar&#x27;, &#x27;Apr&#x27;, &#x27;May&#x27;, &#x27;Jun&#x27;, &#x27;Jul&#x27;, &#x27;Aug&#x27;, &#x27;Sep&#x27;, &#x27;Oct&#x27;, &#x27;Nov&#x27;, &#x27;Dec&#x27;][p[1] - 1] + &#x27; &#x27; + p[2]; }
+function sfLive(r) { return !r.st; }
+function sfWhen(r) { return sfDay(r.date) + &#x27;, &#x27; + sfTime(r.time); }
+function sfSort(rows) { return rows.sort((a, b) =&gt; a.date &lt; b.date ? -1 : a.date &gt; b.date ? 1 : sfMins(a.time) - sfMins(b.time) || (a.show &lt; b.show ? -1 : 1)); }
+/* Why this person can&#x27;t take this spot (&#x27;&#x27; when they can). */
+function sfBusy(rows, row, pos, name) {
+  const k = name.toLowerCase();
+  for (let i = 0; i &lt; SF_POS.length; i++) if (i !== pos &amp;&amp; row.s[i].toLowerCase() === k) return &#x27;Already on &#x27; + SF_POS[i];
+  for (const o of rows) if (o.id !== row.id &amp;&amp; o.date === row.date &amp;&amp; sfLive(o) &amp;&amp; Math.abs(sfMins(o.time) - sfMins(row.time)) &lt; SF_GAP &amp;&amp; o.s.some(x =&gt; x.toLowerCase() === k)) return &#x27;At &#x27; + o.show + &#x27;, &#x27; + sfTime(o.time);
+  return &#x27;&#x27;;
+}
+/* The performances of a run. Mainstage: Fri 8, Sat 3 and 8, Sun 3. Children&#x27;s: Sat 11 and 1
+   (and Fridays, for the summer runs that open on one). */
+function sfPerfs(sh) {
+  const out = [], kids = sh.stage === &#x27;kids&#x27;, fri = kids &amp;&amp; sfDow(sh.start) === 5;
+  for (let d = sh.start, n = 0; d &lt;= sh.end &amp;&amp; n &lt; 200; d = sfShift(d, 1), n++) {
+    const w = sfDow(d), times = kids ? (w === 6 || (fri &amp;&amp; w === 5) ? [&#x27;11:00&#x27;, &#x27;13:00&#x27;] : []) : w === 5 ? [&#x27;20:00&#x27;] : w === 6 ? [&#x27;15:00&#x27;, &#x27;20:00&#x27;] : w === 0 ? [&#x27;15:00&#x27;] : [];
+    times.forEach(t =&gt; out.push({ id: sfKey(sh.name) + &#x27;_&#x27; + d + &#x27;_&#x27; + t.replace(&#x27;:&#x27;, &#x27;&#x27;), date: d, time: t }));
+  }
+  return out;
+}
+/* Brings in the dashboard&#x27;s shows. Adds what&#x27;s missing, never touches a filled date,
+   and never brings back a date somebody took off. */
+function sfSync(st, shows, today) {
+  const have = {}, want = {}, added = {}; let n = 0;
+  st.rows.forEach(r =&gt; { have[r.id] = r; });
+  const list = (shows || []).map(s =&gt; ({ name: sfClean(s.name), start: String(s.start || &#x27;&#x27;), end: String(s.end || &#x27;&#x27;), stage: s.stage === &#x27;kids&#x27; ? &#x27;kids&#x27; : &#x27;main&#x27; }))
+    .filter(s =&gt; s.name &amp;&amp; sfOkDate(s.start) &amp;&amp; sfOkDate(s.end) &amp;&amp; s.end &gt;= s.start);
+  if (!list.length) return { n: 0 };
+  list.forEach(s =&gt; sfPerfs(s).forEach(p =&gt; {
+    want[p.id] = 1;
+    if (p.date &lt; today) return;
+    const r = have[p.id];
+    if (r) { if (r.st === &#x27;Dropped&#x27;) { r.st = &#x27;&#x27;; n++; } return; }
+    st.rows.push({ id: p.id, date: p.date, time: p.time, show: s.name, kind: &#x27;Show&#x27;, stage: s.stage, s: SF_POS.map(() =&gt; &#x27;&#x27;), note: &#x27;&#x27;, st: &#x27;&#x27; });
+    added[s.name] = (added[s.name] || 0) + 1; n++;
+  }));
+  st.rows.forEach(r =&gt; { if (r.date &gt;= today &amp;&amp; sfLive(r) &amp;&amp; !want[r.id] &amp;&amp; r.id.indexOf(&#x27;x-&#x27;) !== 0 &amp;&amp; r.s.every(x =&gt; !x)) { r.st = &#x27;Dropped&#x27;; n++; } });
+  sfSort(st.rows);
+  const names = Object.keys(added);
+  return { n: n, log: n ? &#x27;Brought in dates from the dashboard&#x27; + (names.length ? &#x27;: &#x27; + names.map(k =&gt; k + &#x27; (&#x27; + added[k] + &#x27;)&#x27;).join(&#x27;, &#x27;) : &#x27;&#x27;) : &#x27;&#x27; };
+}
+function sfApply(st, op, today) {
+  const row = id =&gt; st.rows.find(r =&gt; r.id === id), bad = error =&gt; ({ n: 0, error: error });
+  const person = n =&gt; { n = sfClean(n, 60); return n; };
+  if (op.t === &#x27;set&#x27;) {
+    const skipped = []; let n = 0; const done = [];
+    (op.cells || []).slice(0, 600).forEach(c =&gt; {
+      const r = row(c.id), p = Number(c.pos), to = c.to === SF_NA ? SF_NA : person(c.to), from = String(c.from || &#x27;&#x27;);
+      if (!r || !sfLive(r) || !(p &gt;= 0 &amp;&amp; p &lt; SF_POS.length)) { skipped.push({ id: c.id, why: &#x27;That date was taken off&#x27; }); return; }
+      if (r.s[p] === to) return;
+      if (r.s[p] !== from) { skipped.push({ id: r.id, why: sfWhen(r) + &#x27;: someone just changed &#x27; + SF_POS[p] + &#x27; to &#x27; + (r.s[p] || &#x27;open&#x27;) }); return; }
+      const why = to &amp;&amp; to !== SF_NA ? sfBusy(st.rows, r, p, to) : &#x27;&#x27;;
+      if (why) { skipped.push({ id: r.id, why: to + &#x27; &#x27; + sfWhen(r) + &#x27;: &#x27; + why }); return; }
+      r.s[p] = to; n++; done.push(SF_POS[p] + &#x27; → &#x27; + (to || &#x27;open&#x27;) + &#x27;, &#x27; + r.show + &#x27;, &#x27; + sfWhen(r));
+      if (to &amp;&amp; to !== SF_NA &amp;&amp; !st.staff.some(x =&gt; x.toLowerCase() === to.toLowerCase())) st.staff.push(to);
+    });
+    st.staff.sort();
+    return { n: n, skipped: skipped, log: n ? done[0] + (n &gt; 1 ? &#x27; and &#x27; + (n - 1) + &#x27; more&#x27; : &#x27;&#x27;) : &#x27;&#x27; };
+  }
+  if (op.t === &#x27;add&#x27;) {
+    let n = 0, first = null; const dup = [];
+    const rows = (op.rows || []).slice(0, 60);
+    for (const a of rows) {
+      const r = { id: &#x27;x-&#x27; + sfClean(a.id, 40).replace(/[^\w-]/g, &#x27;&#x27;), date: String(a.date), time: String(a.time), show: sfClean(a.show), kind: SF_KINDS.indexOf(a.kind) &lt; 0 ? &#x27;Event&#x27; : a.kind, stage: a.stage === &#x27;kids&#x27; ? &#x27;kids&#x27; : a.stage === &#x27;main&#x27; ? &#x27;main&#x27; : &#x27;&#x27;, s: SF_POS.map(() =&gt; &#x27;&#x27;), note: sfClean(a.note, 200), st: &#x27;&#x27; };
+      if (!r.show) return bad(&#x27;Give it a name.&#x27;);
+      if (!sfOkDate(r.date) || !sfOkTime(r.time)) return bad(&#x27;Check the date and time.&#x27;);
+      if (row(r.id)) continue;
+      if (st.rows.some(o =&gt; sfLive(o) &amp;&amp; o.date === r.date &amp;&amp; o.time === r.time &amp;&amp; o.show === r.show)) { dup.push({ id: r.id, why: r.show + &#x27; already has &#x27; + sfWhen(r) }); continue; }
+      st.rows.push(r); n++; first = first || r;
+    }
+    sfSort(st.rows);
+    return { n: n, skipped: dup, log: n ? &#x27;Added &#x27; + first.show + &#x27;, &#x27; + sfWhen(first) + (n &gt; 1 ? &#x27; and &#x27; + (n - 1) + &#x27; more&#x27; : &#x27;&#x27;) : &#x27;&#x27; };
+  }
+  if (op.t === &#x27;edit&#x27;) {
+    const r = row(op.id); if (!r || !sfLive(r)) return bad(&#x27;That date was taken off.&#x27;);
+    if (!sfOkDate(String(op.date)) || !sfOkTime(String(op.time))) return bad(&#x27;Check the date and time.&#x27;);
+    const was = sfWhen(r), next = Object.assign({}, r, { date: op.date, time: op.time });
+    if (st.rows.some(o =&gt; o.id !== r.id &amp;&amp; sfLive(o) &amp;&amp; o.date === next.date &amp;&amp; o.time === next.time &amp;&amp; o.show === r.show)) return bad(r.show + &#x27; already has &#x27; + sfWhen(next) + &#x27;.&#x27;);
+    if (next.date !== r.date || next.time !== r.time) for (let i = 0; i &lt; SF_POS.length; i++) { const v = r.s[i]; if (!v || v === SF_NA) continue; const why = sfBusy(st.rows, next, i, v); if (why) return bad(v + &#x27; can\&#x27;t be there then. &#x27; + why + &#x27;.&#x27;); }
+    r.date = next.date; r.time = next.time; r.note = sfClean(op.note, 200); sfSort(st.rows);
+    return { n: 1, log: &#x27;Changed &#x27; + r.show + &#x27;, &#x27; + was + &#x27; to &#x27; + sfWhen(r) + (r.note ? &#x27; (&#x27; + r.note + &#x27;)&#x27; : &#x27;&#x27;) };
+  }
+  if (op.t === &#x27;remove&#x27;) { let n = 0, one = null; (op.ids || []).forEach(id =&gt; { const r = row(id); if (r &amp;&amp; sfLive(r)) { r.st = &#x27;Removed&#x27;; n++; one = one || r; } }); return n ? { n: n, log: &#x27;Took off &#x27; + one.show + &#x27;, &#x27; + sfWhen(one) + (n &gt; 1 ? &#x27; and &#x27; + (n - 1) + &#x27; more&#x27; : &#x27;&#x27;) } : bad(&#x27;That date is already off.&#x27;); }
+  if (op.t === &#x27;restore&#x27;) {
+    const r = row(op.id); if (!r) return bad(&#x27;That date is gone.&#x27;); if (sfLive(r)) return { n: 0 };
+    const open = []; r.s.forEach((v, i) =&gt; { if (v &amp;&amp; v !== SF_NA &amp;&amp; sfBusy(st.rows, r, i, v)) { r.s[i] = &#x27;&#x27;; open.push({ id: r.id, why: v + &#x27; is busy then, so &#x27; + SF_POS[i] + &#x27; is open&#x27; }); } });
+    r.st = &#x27;&#x27;; return { n: 1, skipped: open, log: &#x27;Put back &#x27; + r.show + &#x27;, &#x27; + sfWhen(r) };
+  }
+  if (op.t === &#x27;staffAdd&#x27;) {
+    const v = person(op.name); if (v.split(&#x27; &#x27;).length &lt; 2) return bad(&#x27;Add a first and last name.&#x27;);
+    if (v.toLowerCase() === SF_NA.toLowerCase()) return bad(&#x27;Use a different name.&#x27;);
+    if (st.staff.some(x =&gt; x.toLowerCase() === v.toLowerCase())) return bad(v + &#x27; is already on the list.&#x27;);
+    st.staff.push(v); st.staff.sort(); return { n: 1, log: &#x27;Added &#x27; + v + &#x27; to the staff list&#x27; };
+  }
+  if (op.t === &#x27;staffRename&#x27;) {
+    const a = String(op.from), b = person(op.to); if (b.split(&#x27; &#x27;).length &lt; 2) return bad(&#x27;Add a first and last name.&#x27;);
+    if (st.staff.indexOf(a) &lt; 0) return bad(a + &#x27; isn\&#x27;t on the list any more.&#x27;);
+    if (st.staff.some(x =&gt; x !== a &amp;&amp; x.toLowerCase() === b.toLowerCase())) return bad(b + &#x27; is already on the list.&#x27;);
+    st.staff = st.staff.map(x =&gt; x === a ? b : x).sort(); let n = 0;
+    st.rows.forEach(r =&gt; { r.s = r.s.map(x =&gt; x === a ? (n++, b) : x); });
+    return { n: n + 1, log: &#x27;Renamed &#x27; + a + &#x27; to &#x27; + b };
+  }
+  if (op.t === &#x27;staffRemove&#x27;) {
+    const a = String(op.name); if (st.staff.indexOf(a) &lt; 0) return bad(a + &#x27; is already off the list.&#x27;);
+    st.staff = st.staff.filter(x =&gt; x !== a); let n = 0;
+    st.rows.forEach(r =&gt; { if (r.date &gt;= today) r.s = r.s.map(x =&gt; x === a ? (n++, &#x27;&#x27;) : x); });
+    return { n: n + 1, log: &#x27;Took &#x27; + a + &#x27; off the staff list&#x27; + (n ? &#x27;. &#x27; + n + &#x27; spots are open again&#x27; : &#x27;&#x27;) };
+  }
+  if (op.t === &#x27;sync&#x27;) return sfSync(st, op.shows, today);
+  if (op.t === &#x27;import&#x27;) {
+    if (st.staff.length || st.rows.some(r =&gt; r.s.some(x =&gt; x))) return bad(&#x27;The Sheet already has names in it.&#x27;);
+    const cells = [];
+    (op.rows || []).slice(0, 1500).forEach(a =&gt; {
+      let r = row(a.id);
+      if (!r) { if (String(a.id).indexOf(&#x27;x-&#x27;) !== 0) return; sfApply(st, { t: &#x27;add&#x27;, rows: [Object.assign({}, a, { id: String(a.id).slice(2) })] }, today); r = row(a.id); if (!r) return; }
+      if (sfOkDate(String(a.date)) &amp;&amp; sfOkTime(String(a.time))) { r.date = a.date; r.time = a.time; }
+      r.note = sfClean(a.note, 200);
+      (a.s || []).forEach((v, i) =&gt; { if (v) cells.push({ id: r.id, pos: i, from: &#x27;&#x27;, to: v }); });
+      if (a.st === &#x27;Removed&#x27;) r.st = &#x27;Removed&#x27;;
+    });
+    (op.staff || []).slice(0, 300).forEach(v =&gt; sfApply(st, { t: &#x27;staffAdd&#x27;, name: v }, today));
+    let n = 0; for (let i = 0; i &lt; cells.length; i += 500) n += sfApply(st, { t: &#x27;set&#x27;, cells: cells.slice(i, i + 500) }, today).n;
+    sfSort(st.rows); return { n: n + 1, log: &#x27;Brought in the trial copy (&#x27; + n + &#x27; spots)&#x27; };
+  }
+  return bad(&#x27;This page is out of date. Refresh it.&#x27;);
+}
+/* ── ENGINE END ── */
+
+// ── Entry points ────────────────────────────────────────────────────────────
+function doGet(e) {
+  try {
+    const p = (e &amp;&amp; e.parameter) || {};
+    if (p.action === &#x27;ping&#x27;) return out_({ ok: true, version: VERSION });
+    const c = CacheService.getScriptCache(), hit = c.get(&#x27;read&#x27;);
+    if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+    const txt = JSON.stringify(pub_(load_(book_())));
+    if (txt.length &lt; 95000) c.put(&#x27;read&#x27;, txt, 15);
+    return ContentService.createTextOutput(txt).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) { return out_({ ok: false, error: String(err.message || err) }); }
+}
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.action === &#x27;signin&#x27;) return out_(signIn_(String(d.pin || &#x27;&#x27;)));
+    if (d.action === &#x27;op&#x27;) return out_(change_(d));
+    return out_({ ok: false, error: &#x27;Unknown request&#x27; });
+  } catch (err) { return out_({ ok: false, error: String(err.message || err) }); }
+}
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function pub_(st) { return { ok: true, version: VERSION, rows: st.rows, staff: st.staff, at: Date.now() }; }
+
+// ── Signing in ──────────────────────────────────────────────────────────────
+function editors_(ss) {
+  return ss.getSheetByName(&#x27;Editors&#x27;).getDataRange().getValues().slice(1)
+    .map(r =&gt; ({ name: sfClean(r[0], 40), pin: String(r[1]).trim().replace(/^\d{1,3}$/, x =&gt; (&#x27;000&#x27; + x).slice(-4)) }))
+    .filter(x =&gt; x.name &amp;&amp; /^\d{4}$/.test(x.pin));
+}
+function sign_(s) {
+  const p = PropertiesService.getScriptProperties(); let k = p.getProperty(&#x27;secret&#x27;);
+  if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); p.setProperty(&#x27;secret&#x27;, k); }
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, k));
+}
+function signIn_(pin) {
+  const c = CacheService.getScriptCache(), lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: &#x27;Busy. Try again.&#x27; };
+  try {
+    const miss = Number(c.get(&#x27;miss&#x27;) || 0);
+    if (miss &gt;= 8) return { ok: false, error: &#x27;Too many wrong PINs. Try again in 30 minutes.&#x27; };
+    const hit = /^\d{4}$/.test(pin) &amp;&amp; editors_(book_()).find(x =&gt; x.pin === pin);
+    if (!hit) { c.put(&#x27;miss&#x27;, String(miss + 1), 1800); return { ok: false, error: &#x27;That PIN isn\&#x27;t right.&#x27; }; }
+    c.remove(&#x27;miss&#x27;);
+    const until = Date.now() + HOURS * 3600000;
+    return { ok: true, name: hit.name, until: until, token: Utilities.base64EncodeWebSafe(hit.name, Utilities.Charset.UTF_8) + &#x27;|&#x27; + until + &#x27;|&#x27; + sign_(hit.name + &#x27;|&#x27; + until + &#x27;|&#x27; + hit.pin) };
+  } finally { lock.releaseLock(); }
+}
+function who_(ss, token) {
+  const t = String(token || &#x27;&#x27;).split(&#x27;|&#x27;); if (t.length !== 3 || !(Number(t[1]) &gt; Date.now())) return &#x27;&#x27;;
+  const hit = editors_(ss).find(x =&gt; Utilities.base64EncodeWebSafe(x.name, Utilities.Charset.UTF_8) === t[0] &amp;&amp; sign_(x.name + &#x27;|&#x27; + t[1] + &#x27;|&#x27; + x.pin) === t[2]);
+  return hit ? hit.name : &#x27;&#x27;;
+}
+
+// ── Changing the schedule ───────────────────────────────────────────────────
+function change_(d) {
+  const lock = LockService.getScriptLock(), c = CacheService.getScriptCache();
+  if (!lock.tryLock(20000)) return { ok: false, retry: true, error: &#x27;Busy. Try again.&#x27; };
+  try {
+    const ss = book_(), name = who_(ss, d.token);
+    if (!name) return { ok: false, auth: true, error: &#x27;Sign in again.&#x27; };
+    const seen = &#x27;op&#x27; + String(d.opId || &#x27;&#x27;).replace(/[^\w-]/g, &#x27;&#x27;).slice(0, 60);
+    const st = load_(ss), was = c.get(seen);
+    if (was) return Object.assign(pub_(st), { result: JSON.parse(was) });   // a resend of something already saved
+    const before = {}; st.rows.forEach(r =&gt; { before[r.id] = JSON.stringify(r); });
+    const staffWas = st.staff.join(&#x27;\n&#x27;);
+    const res = sfApply(st, d.op || {}, Utilities.formatDate(new Date(), TZ, &#x27;yyyy-MM-dd&#x27;));
+    if (!res.error &amp;&amp; res.n) {
+      saveRows_(ss, st, before);
+      if (st.staff.join(&#x27;\n&#x27;) !== staffWas) saveStaff_(ss, st.staff);
+      if (res.log) log_(ss, name, res.log);
+      SpreadsheetApp.flush();
+      c.remove(&#x27;read&#x27;);
+    }
+    const brief = { n: res.n, error: res.error || &#x27;&#x27;, skipped: (res.skipped || []).slice(0, 20), skippedN: (res.skipped || []).length };
+    if (seen.length &gt; 2) c.put(seen, JSON.stringify(brief), 3600);
+    return Object.assign(pub_(st), { result: brief });
+  } finally { lock.releaseLock(); }
+}
+
+// ── The Sheet ───────────────────────────────────────────────────────────────
+function book_() {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty(&#x27;sheet&#x27;);
+  if (id) return SpreadsheetApp.openById(id);
+  const lock = LockService.getUserLock(); lock.waitLock(20000);
+  try {
+    const again = p.getProperty(&#x27;sheet&#x27;); if (again) return SpreadsheetApp.openById(again);
+    const ss = SpreadsheetApp.create(&#x27;MMT Staffing&#x27;);
+    const tab = (name, head, widths, rows) =&gt; {
+      const sh = ss.insertSheet(name);
+      sh.getRange(1, 1, rows || sh.getMaxRows(), head.length).setNumberFormat(&#x27;@&#x27;);
+      sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight(&#x27;bold&#x27;).setBackground(&#x27;#111111&#x27;).setFontColor(&#x27;#ffffff&#x27;);
+      sh.setFrozenRows(1); widths.forEach((w, i) =&gt; sh.setColumnWidth(i + 1, w)); return sh;
+    };
+    const s = tab(&#x27;Schedule&#x27;, HEAD, [95, 45, 80, 210, 60, 80, 130, 130, 130, 130, 130, 130, 130, 130, 200, 80, 240]); s.setFrozenColumns(4);
+    tab(&#x27;Staff&#x27;, [&#x27;First and last name&#x27;], [240]);
+    tab(&#x27;Editors&#x27;, [&#x27;Name&#x27;, &#x27;PIN (4 numbers)&#x27;], [200, 130]).getRange(2, 1, 1, 2).setValues([[&#x27;Mac&#x27;, String(1000 + Math.floor(Math.random() * 9000))]]);
+    tab(&#x27;Log&#x27;, [&#x27;When&#x27;, &#x27;Who&#x27;, &#x27;What&#x27;], [160, 120, 620]);
+    ss.getSheets().forEach(x =&gt; { if ([&#x27;Schedule&#x27;, &#x27;Staff&#x27;, &#x27;Editors&#x27;, &#x27;Log&#x27;].indexOf(x.getName()) &lt; 0) ss.deleteSheet(x); });
+    SpreadsheetApp.flush(); p.setProperty(&#x27;sheet&#x27;, ss.getId()); return ss;
+  } finally { lock.releaseLock(); }
+}
+/* Run this once in the editor if you want the link to the Sheet. */
+function whereIsMySheet() { Logger.log(book_().getUrl()); }
+
+function dateIn_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;yyyy-MM-dd&#x27;);
+  const s = String(v).trim(); if (sfOkDate(s)) return s;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+  if (!m) return &#x27;&#x27;; const d = (m[3].length === 2 ? &#x27;20&#x27; + m[3] : m[3]) + &#x27;-&#x27; + (&#x27;0&#x27; + m[1]).slice(-2) + &#x27;-&#x27; + (&#x27;0&#x27; + m[2]).slice(-2); return sfOkDate(d) ? d : &#x27;&#x27;;
+}
+function timeIn_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;HH:mm&#x27;);
+  const m = String(v).trim().match(/^(\d{1,2})(?::(\d\d))?\s*([ap])?\.?m?\.?$/i); if (!m) return &#x27;&#x27;;
+  let h = Number(m[1]); if (m[3]) h = h % 12 + (m[3].toLowerCase() === &#x27;p&#x27; ? 12 : 0);
+  const t = (&#x27;0&#x27; + h).slice(-2) + &#x27;:&#x27; + (m[2] || &#x27;00&#x27;); return sfOkTime(t) ? t : &#x27;&#x27;;
+}
+function rowOut_(r) { return [r.date, sfDay(r.date).slice(0, 3), sfTime(r.time), r.show, r.kind, r.stage === &#x27;kids&#x27; ? &quot;Children&#x27;s&quot; : r.stage === &#x27;main&#x27; ? &#x27;Mainstage&#x27; : &#x27;&#x27;].concat(r.s, [r.note, r.st, r.id]); }
+function load_(ss) {
+  const sh = ss.getSheetByName(&#x27;Schedule&#x27;), v = sh.getDataRange().getValues(), rows = [], at = {}, ids = {};
+  for (let i = 1; i &lt; v.length; i++) {
+    const c = v[i], date = dateIn_(c[0]), time = timeIn_(c[2]), show = sfClean(c[3]);
+    if (!date || !time || !show) continue;
+    let id = String(c[16] || &#x27;&#x27;).trim();
+    if (!id || ids[id]) { id = &#x27;x-sheet&#x27; + Utilities.getUuid().slice(0, 8); sh.getRange(i + 1, 17).setValue(id); }   // a row typed in by hand
+    ids[id] = 1; at[id] = i + 1;
+    rows.push({ id: id, date: date, time: time, show: show, kind: SF_KINDS.indexOf(String(c[4])) &lt; 0 ? &#x27;Show&#x27; : String(c[4]), stage: /child/i.test(c[5]) ? &#x27;kids&#x27; : /main/i.test(c[5]) ? &#x27;main&#x27; : &#x27;&#x27;,
+      s: SF_POS.map((p, k) =&gt; { const n = sfClean(c[6 + k], 60); return n.toLowerCase() === SF_NA.toLowerCase() ? SF_NA : n; }), note: sfClean(c[14], 200), st: /^removed$/i.test(c[15]) ? &#x27;Removed&#x27; : /^dropped$/i.test(c[15]) ? &#x27;Dropped&#x27; : &#x27;&#x27; });
+  }
+  const staff = [], low = {};
+  const put = n =&gt; { n = sfClean(n, 60); if (n &amp;&amp; n !== SF_NA &amp;&amp; !low[n.toLowerCase()]) { low[n.toLowerCase()] = 1; staff.push(n); } };
+  ss.getSheetByName(&#x27;Staff&#x27;).getDataRange().getValues().slice(1).forEach(r =&gt; put(r[0]));
+  const today = Utilities.formatDate(new Date(), TZ, &#x27;yyyy-MM-dd&#x27;);
+  rows.forEach(r =&gt; { if (sfLive(r) &amp;&amp; r.date &gt;= today) r.s.forEach(put); });
+  sfSort(rows); staff.sort();
+  const st = { rows: rows, staff: staff };
+  Object.defineProperty(st, &#x27;at&#x27;, { value: at, enumerable: false });
+  return st;
+}
+function saveRows_(ss, st, before) {
+  const sh = ss.getSheetByName(&#x27;Schedule&#x27;), fresh = [];
+  st.rows.forEach(r =&gt; {
+    if (!before[r.id]) { fresh.push(rowOut_(r)); return; }
+    if (before[r.id] !== JSON.stringify(r)) sh.getRange(st.at[r.id], 1, 1, HEAD.length).setNumberFormat(&#x27;@&#x27;).setValues([rowOut_(r)]);
+  });
+  if (!fresh.length) return;
+  const from = sh.getLastRow() + 1, need = from + fresh.length - 1 - sh.getMaxRows();
+  if (need &gt; 0) sh.insertRowsAfter(sh.getMaxRows(), need + 50);
+  sh.getRange(from, 1, fresh.length, HEAD.length).setNumberFormat(&#x27;@&#x27;).setValues(fresh);
+}
+function saveStaff_(ss, staff) {
+  const sh = ss.getSheetByName(&#x27;Staff&#x27;), had = sh.getLastRow() - 1;
+  if (staff.length + 1 &gt; sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), staff.length + 50 - sh.getMaxRows());
+  if (staff.length) sh.getRange(2, 1, staff.length, 1).setNumberFormat(&#x27;@&#x27;).setValues(staff.map(n =&gt; [n]));
+  if (had &gt; staff.length) sh.getRange(2 + staff.length, 1, had - staff.length, 1).clearContent();
+}
+function log_(ss, name, what) {
+  const sh = ss.getSheetByName(&#x27;Log&#x27;);
+  sh.appendRow([Utilities.formatDate(new Date(), TZ, &#x27;MMM d, yyyy h:mm a&#x27;), name, what]);
+  if (sh.getLastRow() &gt; 3200) sh.deleteRows(2, 200);
+}
+</textarea>
+<script>function cp(){const t=document.getElementById('c');const done=()=>{document.getElementById('ok').textContent='Copied ('+t.value.length.toLocaleString()+' characters)'};
+(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(done,()=>{t.select();t.setSelectionRange(0,t.value.length);document.execCommand('copy');done()})}</script>
+<div id="build-tag" style="position:fixed;bottom:4px;right:8px;font-size:11px;color:#77777e;pointer-events:none">12.31 v1</div>
+</body></html>
