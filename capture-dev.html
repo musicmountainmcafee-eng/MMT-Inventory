@@ -154,6 +154,8 @@ button:active{transform:scale(.98)}
   </div>
 
   <div id="status"></div>
+  <button id="maclaunch" class="preset" type="button">Full-screen launcher (Mac)</button>
+  <p id="maclaunchnote" style="font-size:12px;color:#9EA4A6;line-height:1.45;margin:-4px 0 8px">Downloads a file. Double-click it and this page opens in Firefox full screen, with no bars, the camera allowed, and this box's size and spot. It stays full screen through reloads. First time only: if the Mac blocks it, System Settings, Privacy &amp; Security, Open Anyway.</p>
   <div class="row">
     <button id="reset">Reset layout</button>
     <button id="reload">Reload timer</button>
@@ -165,7 +167,7 @@ button:active{transform:scale(.98)}
 <script>
 (function(){
 'use strict';
-var CAPTURE_VERSION='1.5-dev';
+var CAPTURE_VERSION='1.6-dev';
 var KEY='mmt-capture-cfg-v1-dev',LIVE_KEY='mmt-capture-cfg-v1';
 var DEF={cx:.815,cy:.85,w:.32,h:.24,op:1,dim:1,scrim:.5,fit:'contain',res:1080,cam:'',safe:.05};
 
@@ -179,6 +181,8 @@ for(k in DEF)S[k]=DEF[k];
 try{
   var raw=localStorage.getItem(KEY)||localStorage.getItem(LIVE_KEY);
   if(raw){var o=JSON.parse(raw);for(k in DEF)if(o&&o[k]!==undefined)S[k]=o[k];fresh=false}
+  else{var cm=(location.hash||'').match(/[#&]cap=([^&]*)/);
+    if(cm){var c=JSON.parse(decodeURIComponent(escape(atob(cm[1].replace(/-/g,'+').replace(/_/g,'/')))));for(k in DEF)if(c&&c[k]!==undefined)S[k]=c[k];fresh=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
 }catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -189,6 +193,7 @@ function timerSrc(){
   if(!/[#&]v=display(&|$)/.test(h))h=(h?h+'&':'#')+'v=display';
   if(!/[#&]mode=full(&|$)/.test(h))h+='&mode=full';
   h=h.replace(/&pop=1/,'');
+  h=h.replace(/^#/,'').split('&').filter(function(x){return x&&x.indexOf('cap=')!==0}).join('&');h=h?'#'+h:'';   // the box settings are for this page, not the timer
   return 'timer-dev.html?u='+Date.now()+h;   // a fresh address every load, past any cache
 }
 var fr=$('fr');
@@ -450,6 +455,101 @@ function placeBacks(){
 setInterval(placeBacks,500);
 // Refresh displays on the controller (and the timer's own updates) reload this
 // whole page through here, not just the timer inside it, past any cache.
+// ---------- full-screen launcher (Mac) ----------
+// A page can't make itself full screen (the browser needs a click first, and
+// every reload leaves full screen). Firefox's kiosk mode opens a page full
+// screen with no bars and keeps it that way. The launcher opens this page like
+// that, in its own Firefox profile, with the camera allowed and this box's
+// settings in the link. It's built here, so there's nothing extra in the repo.
+function capLink(){
+  var box={};for(var q in DEF)box[q]=S[q];
+  var b=btoa(unescape(encodeURIComponent(JSON.stringify(box)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  var h=(location.hash||'').replace(/^#/,'').split('&').filter(function(x){return x&&x.indexOf('cap=')!==0});
+  h.push('cap='+b);
+  return location.origin+location.pathname+'#'+h.join('&');
+}
+function macCapLauncher(link){
+  link=String(link).replace(/'/g,"'\\''");
+  return [
+    "#!/bin/bash",
+    "# MMT Capture full-screen launcher (made by capture "+CAPTURE_VERSION+").",
+    "# Opens the capture page full screen (Firefox kiosk mode: no address bar, tabs",
+    "# or menus), in its own Firefox profile, with the camera allowed.",
+    "# Your everyday Firefox is never touched.",
+    "# To close it with just a mouse: set a Hot Corner to Mission Control (System",
+    "# Settings, Desktop & Dock, Hot Corners), move the mouse there, pick the desktop,",
+    "# then right-click Firefox in the Dock and choose Quit. With a keyboard: Cmd-Q.",
+    "# To start it by itself when the Mac turns on: System Settings, General,",
+    "# Login Items, +, and pick this file.",
+    "",
+    "LINK='"+link+"'",
+    "",
+    "FF=\"\"",
+    "for c in \"/Applications/Firefox.app\" \"$HOME/Applications/Firefox.app\" \"/Applications/Firefox ESR.app\"; do",
+    "  if [ -d \"$c\" ]; then FF=\"$c\"; break; fi",
+    "done",
+    "",
+    "if [ -n \"$FF\" ]; then",
+    "  PROFILE=\"$HOME/.mmt-capture-firefox\"",
+    "  if pgrep -f \".mmt-capture-firefox\" >/dev/null 2>&1; then",
+    "    osascript -e 'display dialog \"The capture page is already open full screen.\" buttons {\"OK\"} default button \"OK\" with title \"MMT Capture\"' >/dev/null",
+    "    exit 0",
+    "  fi",
+    "  mkdir -p \"$PROFILE\"",
+    "  cat > \"$PROFILE/user.js\" <<'JS'",
+    "user_pref(\"browser.shell.checkDefaultBrowser\", false);",
+    "user_pref(\"browser.startup.page\", 0);",
+    "user_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");",
+    "user_pref(\"startup.homepage_welcome_url\", \"\");",
+    "user_pref(\"startup.homepage_welcome_url.additional\", \"\");",
+    "user_pref(\"browser.aboutwelcome.enabled\", false);",
+    "user_pref(\"browser.warnOnQuit\", false);",
+    "user_pref(\"browser.sessionstore.resume_from_crash\", false);",
+    "user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);",
+    "user_pref(\"browser.rights.3.shown\", true);",
+    "user_pref(\"media.autoplay.default\", 0);",
+    "user_pref(\"media.navigator.permission.disabled\", true);",
+    "user_pref(\"permissions.default.camera\", 1);",
+    "user_pref(\"privacy.webrtc.legacyGlobalIndicator\", false);",
+    "user_pref(\"privacy.webrtc.hideGlobalIndicator\", true);",
+    "JS",
+    "  open -n -a \"$FF\" --args -no-remote -profile \"$PROFILE\" --kiosk \"$LINK\"",
+    "  exit 0",
+    "fi",
+    "",
+    "if open -Ra \"Google Chrome\" 2>/dev/null; then",
+    "  open -na \"Google Chrome\" --args --kiosk --user-data-dir=\"$HOME/.mmt-capture-chrome\" --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \"$LINK\"",
+    "  exit 0",
+    "fi",
+    "",
+    "osascript -e 'display dialog \"This needs Firefox or Google Chrome. Install one on this Mac, then double-click this again.\" buttons {\"OK\"} default button \"OK\" with title \"MMT Capture\"' >/dev/null",
+    "exit 1"
+  ].join('\n')+'\n';
+}
+var CRC=null;
+function crc32(b){
+  if(!CRC){CRC=new Uint32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC[n]=c>>>0}}
+  var x=0xFFFFFFFF;for(var i=0;i<b.length;i++)x=CRC[(x^b[i])&255]^(x>>>8);return (x^0xFFFFFFFF)>>>0;
+}
+function put(dv,fields){fields.forEach(function(f){f[2]===4?dv.setUint32(f[0],f[1]>>>0,true):dv.setUint16(f[0],f[1],true)})}
+// one file, stored uncompressed; on the Mac one, marked runnable (Unix 755)
+function zipOne(name,text,runnable){
+  var te=new TextEncoder(),data=te.encode(text),fn=te.encode(name),crc=crc32(data),d=new Date();
+  var tm=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF;
+  var dt=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  var lh=new DataView(new ArrayBuffer(30)),ch=new DataView(new ArrayBuffer(46)),eo=new DataView(new ArrayBuffer(22));
+  put(lh,[[0,0x04034b50,4],[4,20,2],[6,0,2],[8,0,2],[10,tm,2],[12,dt,2],[14,crc,4],[18,data.length,4],[22,data.length,4],[26,fn.length,2],[28,0,2]]);
+  put(ch,[[0,0x02014b50,4],[4,runnable?(3<<8)|20:20,2],[6,20,2],[8,0,2],[10,0,2],[12,tm,2],[14,dt,2],[16,crc,4],[20,data.length,4],[24,data.length,4],
+    [28,fn.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,runnable?(0x81ED<<16):0,4],[42,0,4]]);
+  put(eo,[[0,0x06054b50,4],[4,0,2],[6,0,2],[8,1,2],[10,1,2],[12,46+fn.length,4],[16,30+fn.length+data.length,4],[20,0,2]]);
+  return new Blob([lh,fn,data,ch,fn,eo],{type:'application/zip'});
+}
+$('maclaunch').addEventListener('click',function(){
+  var blob=zipOne('Open MMT Capture.command',macCapLauncher(capLink()),true);
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Open MMT Capture (Mac).zip';
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);
+  var b=this,l=b.textContent;b.textContent='Downloaded';setTimeout(function(){b.textContent=l},2000);
+});
 window.mmtCaptureReload=function(){location.replace(location.pathname+'?u='+Date.now()+location.hash)};
 apply();syncUI();loadTimer();startCam();
 if(fresh){
